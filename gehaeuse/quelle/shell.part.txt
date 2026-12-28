@@ -1,0 +1,74 @@
+partdown 3
+part "Gehäuseschale" {
+  material "PETG"
+  color "#2f6b5e"
+  made by print(walls: 4, infill: 100)
+  or made by print(process: "MJF"), material "PA12"
+
+  param length = 65 mm in 65..75 mm "Länge"
+  param width = 35 mm in 35..42 mm "Breite"
+  param height = 14.4 mm in 13.8..18 mm "Höhe"
+  param wall = 2 mm in 1.6..3 mm "Seitenwand"
+  param skin = 2.4 mm in 1.4..3 mm "Deckfläche"
+  param strap = 22 mm in 16..24 mm "Breite der Gurtrinne"
+  param strap_x = -5.5 mm in -8..-4 mm "Mitte der Gurtrinne"
+
+  let in_l = length - 2 * wall
+  let in_w = width - 2 * wall
+  let boss_x = in_l / 2 - 3.8 mm
+  let boss_y = in_w / 2 - 3.8 mm
+
+  sketch outer_plan on xy { outline = rect(length, width, corner: 7 mm) }
+  body = extrude(outer_plan, height)
+  // Schräge statt Rundung: druckt ohne Stützen mit der Außenseite auf dem Bett.
+  rim = chamfer(edges(body.top, body.sides), 2 mm)
+
+  // Raum für Platine und GPS-Modul; über dem Akku bleibt die Decke 0,7 mm tiefer.
+  sketch room_plan on xy { room = rect(in_l, in_w, corner: 5 mm) }
+  room = cut(room_plan, both: true, depth: 2 * (height - skin - 0.7 mm))
+  sketch high_plan on xy(height - skin) {
+    ends = rect(in_l, in_w, corner: 5 mm) - rect(strap + 3 mm, 60 mm, center: [strap_x, 0])
+  }
+  high_room = cut(high_plan, depth: 2 mm)
+
+  // Verstärkung zwischen Decke und Seitenwand, neben dem Akku.
+  sketch brace_plan on yz(-27 mm) {
+    brace = polygon([[in_w / 2 + 0.3 mm, height - skin + 0.5 mm], [in_w / 2 + 0.3 mm, height - skin - 3.2 mm], [in_w / 2 - 2.2 mm, height - skin - 0.7 mm], [in_w / 2 - 2.2 mm, height - skin + 0.5 mm]])
+    braces = brace + mirror(brace, across: y)
+  }
+  braces = extrude(brace_plan, 40 mm)
+
+  // Rinne hält das Klettband in Längsrichtung fest.
+  sketch strap_plan on body.top { channel = rect(strap, width + 2 mm, center: [strap_x, 0]) }
+  strap_channel = cut(strap_plan, depth: 0.8 mm)
+
+  // Vier Schraubdome in den Ecken, sie tragen die Bodenplatte.
+  sketch boss_plan on xy(1.6 mm) {
+    one = slot(from: [boss_x, boss_y], to: [boss_x + 1.7 mm, boss_y + 1.7 mm], width: 4.8 mm)
+    pair = one + mirror(one, across: y)
+    bosses = pair + mirror(pair, across: x)
+  }
+  bosses = extrude(boss_plan, height - skin - 1.4 mm)
+  sketch pilot_plan on xy(8.6 mm) { pilots = repeat(circle(d: 1.7 mm), at: grid(center: [0, 0], count: [2, 2], step: [2 * boss_x, 2 * boss_y])) }
+  pilots = cut(pilot_plan, depth: 8 mm)
+
+  // Anschläge drücken die Platine von oben fest, neben den Bauteilen.
+  sketch stop_plan on xy(5.5 mm) {
+    left_stop = rect(2 mm, 16 mm, center: [-in_l / 2 + 0.6 mm, 0])
+    front_stop = rect(10 mm, 2 mm, center: [19 mm, -in_w / 2 + 0.6 mm])
+  }
+  stops = extrude(stop_plan, height - skin - 5.4 mm)
+
+  // rough: Ausschnitt für eine wasserdichte USB-C-Buchse, Maße nach Datenblatt der gewählten Buchse anpassen.
+  sketch usb_plan on xz(-width / 2) { port = slot(from: [15.2 mm, 7.1 mm], to: [20.8 mm, 7.1 mm], width: 3.6 mm) }
+  usb_port = cut(usb_plan, depth: 4 mm, both: true)
+  sketch plug_plan on xz(-width / 2) { relief = slot(from: [15 mm, 7.1 mm], to: [21 mm, 7.1 mm], width: 7 mm) }
+  plug_relief = cut(plug_plan, depth: 2 mm, both: true)
+
+  // Dünne Stelle, durch die die Status-LED scheint.
+  sketch led_plan on xy(height - 0.6 mm) { window = circle(d: 2.6 mm, center: [24.3 mm, 8.2 mm]) }
+  led_window = cut(led_plan, depth: 3 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(body.top, at: [20 mm, 0])
+}

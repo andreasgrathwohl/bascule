@@ -1,0 +1,11 @@
+partdown 3
+part "Schraube M2 x 6" {
+  material "304 stainless"
+  color "#a8abb0"
+  bought
+  designation "Senkkopf-Kunststoffschraube 2 x 6 mm, A2"
+  // rough: gezeichnet ist der Kern, das Gewinde schneidet sich in den Kunststoff.
+  sketch half on xz { half = polygon([[0, 0], [1.85 mm, 0], [0.84 mm, 1.01 mm], [0.84 mm, 6 mm], [0, 6 mm]]) }
+  screw = revolve(half, axis: y)
+  frame head = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

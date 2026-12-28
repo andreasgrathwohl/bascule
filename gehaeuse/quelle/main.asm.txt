@@ -1,0 +1,19 @@
+partdown 3
+assembly "Bascule Sensor" {
+  use shell = part("shell.part")
+  use base = part("base.part")
+  use board = part("board.part")
+  use esp32 = part("esp32.part")
+  use gnss = part("gnss.part")
+  use battery = part("battery.part")
+  use usb = part("usb.part")
+  use screws = part("screw.part", copies: 4)
+  joint j_base = fixed(shell.seat, base.seat, same_way: true)
+  joint j_board = fixed(shell.seat, board.seat, same_way: true)
+  joint j_esp = fixed(shell.seat, esp32.seat, same_way: true)
+  joint j_gnss = fixed(shell.seat, gnss.seat, same_way: true)
+  joint j_battery = fixed(shell.seat, battery.seat, same_way: true)
+  joint j_usb = fixed(shell.seat, usb.seat, same_way: true)
+  joint j_screws = fixed(base.screw_seats, screws.head)
+  check no_collisions(sweep: [])
+}

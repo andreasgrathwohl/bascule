@@ -1,0 +1,11 @@
+partdown 3
+part "USB-C-Buchse, wasserdicht" {
+  material "304 stainless"
+  color "#9a9da1"
+  bought
+  // rough: Platzhalter, Maße der wasserdichten Bauform (z. B. GCT USB4730) am Datenblatt prüfen.
+  mass 1 g
+  sketch plan on xz(-7.4 mm) { shell = slot(from: [15.3 mm, 7.1 mm], to: [20.7 mm, 7.1 mm], width: 3.3 mm) }
+  shell = extrude(plan, 9 mm, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

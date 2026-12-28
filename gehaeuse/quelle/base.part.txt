@@ -1,0 +1,25 @@
+partdown 3
+part "Bodenplatte" {
+  material "PETG"
+  color "#c9b79c"
+  made by print(walls: 4, infill: 100)
+  or made by print(process: "MJF"), material "PA12"
+
+  use shell = part("shell.part")
+  param thick = 1.6 mm in 1.6..1.6 mm "Dicke"
+  param gap = 0.2 mm in 0.1..0.4 mm "Spalt zur Schale"
+
+  sketch plan on xy { outline = rect(shell.length - 2 * shell.wall - 2 * gap, shell.width - 2 * shell.wall - 2 * gap, corner: 4.8 mm) }
+  plate = extrude(plan, thick)
+  // Fase bildet mit der Schale eine Rinne für Silikon als Dichtung.
+  seal_groove = chamfer(edges(plate.bottom, plate.sides), 0.5 mm)
+  screws = hole(plate.bottom, at: grid(center: [0, 0], count: [2, 2], step: [shell.length - 2 * shell.wall - 7.6 mm, shell.width - 2 * shell.wall - 7.6 mm]), d: 2.3 mm, countersink_d: 3.8 mm)
+
+  // Pfosten tragen die Platine an freien Stellen.
+  sketch post_plan on plate.top { posts = repeat(circle(d: 3 mm), at: [[-17 mm, 11.5 mm], [-17 mm, -11.5 mm], [9 mm, 11.5 mm], [9 mm, -11.5 mm], [20 mm, -11.5 mm]]) }
+  posts = extrude(post_plan, 2.8 mm)
+
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame screw_seats = axis(screws, at: plate.bottom)
+  frame print_bed = place(plate.bottom, at: [0, 0])
+}

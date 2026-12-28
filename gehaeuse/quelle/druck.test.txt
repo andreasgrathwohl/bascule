@@ -1,0 +1,43 @@
+{
+ "title": "Druck auf den Akkubereich",
+ "format": "5.161",
+ "target": 2,
+ "maxDeflection": "0.6 mm",
+ "body": "shell",
+ "inputs": [
+  "shell.height - shell.skin"
+ ],
+ "partMaterial": "PETG",
+ "madeFor": {
+  "loads": "source=d9sa81y2166136261;axis=z;parts=8gzzg,1,1 991gl,1,1 czyni,4,4 ojxsz,1,1 qusya,1,1 stak5,1,1 un64t,1,1;8gzzg:contact=-32.5,32.5,13.6,22.4 -17.5,17.5,7.4,16.4 0,14.4,5.4,8.8;991gl:contact=-32.5,32.5,-30,-9.5 -17.5,17.5,-7.7,7.7 0,14.4,2,4.4;czyni:contact=-32.5,32.5,-28.5,-28.5,24.9,24.9,-24.8,-24.8,28.6,28.6 -17.5,17.5,-13.5,-13.5,9.9,9.9,-9.9,-9.9,13.5,13.5 0,14.4,0,0,0,0,6,6,6,6;ojxsz:contact=-32.5,32.5,-30.3,30.3 -17.5,17.5,-15.3,15.3 0,14.4,0,4.4;qusya:contact=-32.5,32.5,-30,30 -17.5,17.5,-15,15 0,14.4,3.5,6;stak5:contact=-32.5,32.5,-23.5,12.5 -17.5,17.5,-12.5,12.5 0,14.4,5.6,10.6;un64t:contact=-32.5,32.5,13.6,29.1 -17.5,17.5,-8.8,6.7 0,14.4,5.4,11.7;ojxsz:material=PETG;shell.height - shell.skin @ shell.height:mm1:14.4 shell.skin:mm1:2.4 @ shell.height-shell.skin=12;#=1rjba8o",
+  "touches": "0=0.43;0:ojxsz=0.43;1=0",
+  "strength": "formed=",
+  "answer": "source=d9sa81y2166136261;axis=z;solid=200108187;strength=2010880072;up=[0,0,1];asked=2094338827;seconds=39"
+ },
+ "partBox": [
+  [-32.5,-17.5,0],
+  [32.5,17.5,14.4]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "loadDuration": "60 s",
+ "temperature": "40 °C",
+ "clamps": [
+  {
+   "name": "Auflage",
+   "faces": [
+    "body flat [0,0,-1] from [-32.5,-17.5,0] to [32.5,17.5,0] 0t7z-lpm3-16-@rkz7"
+   ],
+   "rests": true
+  }
+ ],
+ "forces": [
+  {
+   "name": "Druck von aussen",
+   "faces": [
+    "strap_channel flat [0,0,1] from [-16.5,-16.3,13.6] to [5.5,16.3,13.6] 0t7z-lpm3-100-@3n35"
+   ],
+   "force": [0,0,"-150 N"]
+  }
+ ]
+}

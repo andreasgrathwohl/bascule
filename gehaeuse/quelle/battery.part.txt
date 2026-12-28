@@ -1,0 +1,12 @@
+partdown 3
+part "Akku 400 mAh" {
+  material "LiPo cell" (density: 1900 kg/m3)
+  color "#8fa3b8"
+  bought
+  designation "LiPo 502535, ca. 400 mAh, mit Schutzschaltung"
+  // rough: Gewicht nach Datenblatt, Kapazität und Maße je nach Hersteller.
+  mass 7 g
+  sketch plan on xy(5.6 mm) { cell = rect(36 mm, 25 mm, center: [-5.5 mm, 0], corner: 1 mm) }
+  cell = extrude(plan, 5 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

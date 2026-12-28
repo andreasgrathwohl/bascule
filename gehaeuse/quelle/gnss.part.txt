@@ -1,0 +1,11 @@
+partdown 3
+part "GPS-Modul SAM-M10Q" {
+  material "Ceramic module" (density: 3700 kg/m3)
+  color "#d8cbb0"
+  bought
+  designation "u-blox SAM-M10Q"
+  mass 5.6 g
+  sketch plan on xy(5.4 mm) { module = rect(15.5 mm, 15.5 mm, center: [21.4 mm, -1.05 mm]) }
+  module = extrude(plan, 6.3 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

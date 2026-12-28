@@ -1,0 +1,12 @@
+partdown 3
+part "ESP32-S3-MINI-1" {
+  material "Module" (density: 2700 kg/m3)
+  color "#b9bdc2"
+  bought
+  designation "ESP32-S3-MINI-1-N8"
+  // rough: Gewicht geschätzt. Das Antennenende zeigt nach -X und bleibt frei von Metall.
+  mass 1.8 g
+  sketch plan on xy(4.4 mm) { module = rect(20.5 mm, 15.4 mm, center: [-19.75 mm, 0]) }
+  module = extrude(plan, 2.4 mm, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

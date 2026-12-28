@@ -1,0 +1,18 @@
+partdown 3
+part "Platine" {
+  // rough: Umriss und Bauteilplätze sind der Vorschlag für das Layout, noch keine fertige Schaltung.
+  material "FR4" (density: 1850 kg/m3)
+  color "#1f5a3a"
+  made by "PCB assembly"
+
+  sketch plan on xy(4.4 mm) {
+    outline = rect(60 mm, 30 mm) - repeat(rect(11.6 mm, 11.6 mm), at: [[30 mm, 15 mm], [-30 mm, 15 mm], [30 mm, -15 mm], [-30 mm, -15 mm]])
+  }
+  pcb = extrude(plan, 1 mm)
+  // Unterseite: Flash 8 x 6, Bewegungssensor 3 x 2,5 in der Mitte, Laderegler.
+  sketch chips_plan on pcb.bottom { chips = rect(8 mm, 6 mm, center: [12 mm, 0]) + rect(3 mm, 2.5 mm, center: [0, 0]) + rect(5 mm, 5 mm, center: [22 mm, 0]) }
+  chips = extrude(chips_plan, 0.9 mm)
+  sketch led_plan on pcb.top { led = rect(1.6 mm, 0.8 mm, center: [24.3 mm, 8.2 mm]) }
+  led = extrude(led_plan, 0.6 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -12,6 +12,9 @@ export interface Signal {
   tiltA: Float64Array;
   tiltB: Float64Array;
   valid: Uint8Array;
+  /** g und Grad/s in den Achsen des Sensors */
+  acc: Float64Array[];
+  gyro: Float64Array[];
 }
 
 /** Gleitendes Mittel über Fenster ±half, Lücken zählen nicht mit. */
@@ -52,7 +55,7 @@ export function prepare(raw: RawRide): Signal {
     for (const c of ch) c[i] /= hits[i];
   }
   const mean = [0, 1, 2].map((c) => smooth(ch[c], valid, 2 * FS));
-  const s: Signal = { n, valid, up: new Float64Array(n), yaw: new Float64Array(n), tiltA: new Float64Array(n), tiltB: new Float64Array(n) };
+  const s: Signal = { n, valid, acc: ch.slice(0, 3), gyro: ch.slice(3), up: new Float64Array(n), yaw: new Float64Array(n), tiltA: new Float64Array(n), tiltB: new Float64Array(n) };
   for (let i = 0; i < n; i++) {
     if (!valid[i]) continue;
     const m = [mean[0][i], mean[1][i], mean[2][i]];
@@ -74,8 +77,21 @@ export function prepare(raw: RawRide): Signal {
   return s;
 }
 
+/** Stärkste Frequenz im Bereich */
+export function dominant(x: Float64Array, from: number, to: number, lo: number, hi: number, step = 0.02): number {
+  let hz = lo, best = 0;
+  for (let f = lo; f <= hi; f += step) { const p = power(x, from, to, f); if (p > best) { best = p; hz = f; } }
+  return hz;
+}
+
 /** Leistung bei einer Frequenz mit Hann-Fenster, Mittelwert entfernt. */
 export function power(x: Float64Array, from: number, to: number, hz: number): number {
+  const [re, im] = tone(x, from, to, hz);
+  return re * re + im * im;
+}
+
+/** Schwingung bei einer Frequenz als komplexe Zahl; Betrag = Ausschlag / 4 */
+export function tone(x: Float64Array, from: number, to: number, hz: number): [number, number] {
   const n = to - from;
   let mean = 0;
   for (let i = from; i < to; i++) mean += x[i];
@@ -84,7 +100,7 @@ export function power(x: Float64Array, from: number, to: number, hz: number): nu
   for (let i = 0; i < n; i++) {
     const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1)), v = (x[from + i] - mean) * w, a = (2 * Math.PI * hz * i) / FS;
     re += v * Math.cos(a);
-    im += v * Math.sin(a);
+    im -= v * Math.sin(a);
   }
-  return (re * re + im * im) / (n * n);
+  return [re / n, im / n];
 }

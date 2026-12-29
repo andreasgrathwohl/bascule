@@ -2,7 +2,8 @@
 
 Entwurf der Bildschirme (bedienbar): <https://claude.ai/artifact/R7k7eRKTg2eN91vonjGSNb>
 Stand: 2026-12-29. Von der Oberfläche gibt es noch keinen Code; die Auswertung hat
-begonnen ([auswertung/](auswertung)): Gangart, Hand und Takt.
+begonnen ([auswertung/](auswertung)): Gangart, Hand,
+Takt, Bewegung, Sprünge und Links-/Rechtsgalopp, geprüft nur an künstlichen Ritten.
 
 ## 1. Worum es geht
 

@@ -26,14 +26,14 @@ io = {19: "23", 20: "24"}
 for nums, name, _, _ in SYM["ESP32-S3-MINI-1"]:
     if name.startswith("IO"): io[int(name[2:])] = nums
 FW = {"IMU_SCK": "IMU_SCK", "IMU_MOSI": "IMU_MOSI", "IMU_MISO": "IMU_MISO", "IMU_CS": "IMU_CS", "IMU_INT1": "IMU_INT1", "NAND_SCK": "NAND_SCK", "NAND_MOSI": "NAND_MOSI", "NAND_MISO": "NAND_MISO", "NAND_CS": "NAND_CS", "NAND_WP": "NAND_WP",
-      "NAND_HOLD": "NAND_HOLD", "GNSS_TX": "GNSS_RXD_R", "GNSS_RX": "GNSS_TXD", "GNSS_PPS": "GNSS_PPS", "GNSS_EN": "GNSS_EN", "BATTERY": "BAT_ADC", "USB_SENSE": "USB_SENSE", "LED": "LED"}
+      "NAND_HOLD": "NAND_HOLD", "GNSS_TX": "GNSS_RXD_R", "GNSS_RX": "GNSS_TXD", "GNSS_PPS": "GNSS_PPS", "GNSS_EN": "GNSS_EN", "BATTERY": "BAT_ADC", "USB_SENSE": "USB_SENSE", "LED": "LED", "CHARGE_OFF": "CHG_OFF", "BATTERY_TEMP": "BAT_TEMP"}
 pins = dict(re.findall(r"#define PIN_(\w+) (\d+)", bh)); soll(set(pins) == set(FW), f"Pins in board.h: {set(pins) ^ set(FW)}")
 for k, v in pins.items(): soll(net.get(("U1", io[int(v)])) == FW.get(k), f"GPIO{v} {k}: {net.get(('U1', io[int(v)]))}")
 # 3. Gegenstellen
 P = lambda r, k: net.get((r, k))
 for a, b in [(("U2", "13"), "IMU_SCK"), (("U2", "14"), "IMU_MOSI"), (("U2", "1"), "IMU_MISO"), (("U2", "12"), "IMU_CS"), (("U2", "4"), "IMU_INT1"), (("U3", "6"), "NAND_SCK"), (("U3", "5"), "NAND_MOSI"), (("U3", "2"), "NAND_MISO"), (("U3", "1"), "NAND_CS"),
              (("U4", "13"), "GNSS_TXD"), (("U4", "14"), "GNSS_RXD"), (("U4", "7"), "GNSS_PPS"), (("U1", "23"), "USB_N"), (("U1", "24"), "USB_P"), (("J1", "A6"), "USB_CP"), (("J1", "B6"), "USB_CP"), (("J1", "A7"), "USB_CN"), (("J1", "B7"), "USB_CN"),
-             (("U7", "10"), "VBUS"), (("U7", "2"), "VBAT"), (("BT1", "1"), "VBAT"), (("BT2", "1"), "GND"), (("U7", "4"), "GND"), (("U8", "5"), "+3V3"), (("U8", "1"), "VSYS")]: soll(P(*a) == b, f"{a}: {P(*a)} statt {b}")
+             (("U7", "10"), "VBUS"), (("U7", "2"), "VBAT"), (("BT1", "1"), "VBAT"), (("BT2", "1"), "GND"), (("U7", "4"), "CHG_OFF"), (("U6", "5"), "+3V3"), (("U8", "5"), "+3V3"), (("U8", "1"), "VSYS")]: soll(P(*a) == b, f"{a}: {P(*a)} statt {b}")
 soll(P("J1", "A5") != P("J1", "B5"), "CC1 und CC2 verbunden")
 # 4. Rechenwerte
 W = {p["ref"]: p["val"] for p in PARTS}; ohm = lambda s: float(s.rstrip("kMR")) * {"k": 1e3, "M": 1e6, "R": 1}[s[-1]]

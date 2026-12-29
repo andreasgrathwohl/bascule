@@ -39,6 +39,8 @@ P = [("A1", -3.2, .55), ("B12", -3.2, .55), ("A4", -2.4, .55), ("B9", -2.4, .55)
 b = "".join(pad(n, x, -6.7, w, 1.2, rr=False) for n, x, w in P)
 b += "".join(f'  (pad "SH" thru_hole oval (at {x} {y}) (size 0.9 1.5) (drill oval 0.5 1.1) (layers "*.Cu" "*.Mask"))\n' for x in (-4.9, 4.9) for y in (-1.9, -4.9))
 b += "".join(f'  (pad "" np_thru_hole circle (at {x} -4.8) (size 1 1) (drill 1) (layers "*.Cu" "*.Mask"))\n' for x in (-3.25, 3.25))
+# Paste über die vier Beine der Hülle: Sie tragen Stecker- und Dichtungskraft
+b += "".join(f'  (pad "" smd rect (at {x} {y}) (size 1.2 2.0) (layers "F.Paste"))\n' for x in (-4.9, 4.9) for y in (-1.9, -4.9))
 write("USB-C_HX-16P-IPX7-B", b, (-5, -7.0, 5, 0), (-5.5, -7.42, 5.5, 0.0), refy=-3)
 
 write("Loetpad_2.2x3.2", pad(1, 0, 0, 2.2, 3.2, layers='"F.Cu" "F.Mask"'), (-1.1, -1.6, 1.1, 1.6), (-1.4, -1.9, 1.4, 1.9), attr="exclude_from_pos_files exclude_from_bom")

@@ -5,7 +5,7 @@
 
 **Was geprüft ist:** Schaltplan, Leiterbahnen, Abstände, Lieferbarkeit und Passform im Gehäuse, alles
 am Rechner und gegen die Datenblätter. **Was nicht geprüft ist:** Diese Platine wurde noch nie gebaut.
-Bestelle deshalb zuerst nur 5 Stück und lass vorher eine Person mit Elektronik-Erfahrung über Laden und
+Miss deshalb vorher die Funkreichweite: ein ESP32-S3-Entwicklungsboard mit Akku und USB-Stecker im gedruckten Gehäuse am Gurt, Handy in 20 m Abstand. Reicht es dort nicht, reicht es auch mit dieser Platine nicht. Bestelle zuerst nur 5 Stück und lass vorher eine Person mit Elektronik-Erfahrung über Laden und
 Akku schauen (Schaltplan: `fertigung/bascule-schaltplan.pdf`). Den Ablauf nach der Lieferung beschreibt „Erster Test“.
 
 ## Bestellen bei jlcpcb.com
@@ -24,7 +24,7 @@ Akku schauen (Schaltplan: `fertigung/bascule-schaltplan.pdf`). Den Ablauf nach d
    | PCB Thickness | **1.0** (nichts anderes nehmen, das Gehäuse ist darauf ausgelegt) |
    | Surface Finish | **ENIG** |
    | Outer / Inner Copper | 1 oz / 0.5 oz |
-   | Via Covering | Tented, wenn wählbar „Epoxy Filled & Capped“ |
+   | Via Covering | **„Epoxy Filled & Capped“**. Pflicht: Unter U3 und U7 liegen Löcher in den Lötflächen, die offen das Lot ansaugen |
    | Min via hole / diameter | 0.3 mm / 0.5 mm |
    | Mark on PCB | Order Number (Specify Position) |
 
@@ -52,7 +52,7 @@ Akku schauen (Schaltplan: `fertigung/bascule-schaltplan.pdf`). Den Ablauf nach d
 
    > J1 (C55381810) is a waterproof USB-C receptacle. Its opening must face the board edge and overhangs
    > the edge by 1.5 mm. Pads A1/B12 are on the left when viewed from the top with the opening facing
-   > down. Please confirm the orientation of J1, U1-U8 and D1 with me before assembly.
+   > down. Please solder all four shell legs of J1 (paste is overprinted there). Please confirm the orientation of J1, U1-U8 and D1 with me before assembly.
 
 7. Zahlen. JLCPCB schickt danach ein Bild der Bestückung zur Freigabe. Erst freigeben, wenn J1 stimmt.
 
@@ -62,7 +62,7 @@ genauen Preis zeigt JLCPCB vor dem Bezahlen.
 
 ## Getrennt bestellen
 
-- **Akku:** LiPo 1S 3,7 V, höchstens 36 × 25 × 5 mm, **mit Schutzschaltung**, Ladestrom 200 mA oder mehr erlaubt, offene Kabel
+- **Akku:** LiPo 1S 3,7 V, höchstens 36 × 25 × 5 mm, **mit Schutzschaltung**, Ladestrom 200 mA oder mehr erlaubt, **Laden bis mindestens 45 °C erlaubt** (steht im Datenblatt der Zelle, besser 60 °C), offene Kabel
 - **Dichtung der USB-Buchse:** Silikonring außen 10,6 × 4,9 mm, 1,5 mm dick, zur Buchse passend (beim Hersteller HX der Buchse anfragen)
 - Schrauben und Gehäuse: siehe [PLAN.md](../PLAN.md)
 
@@ -73,7 +73,7 @@ genauen Preis zeigt JLCPCB vor dem Bezahlen.
 3. USB über ein Netzteil mit Strombegrenzung (100 mA) anschließen. `3V3` muss 3,2 bis 3,4 V zeigen. An den
    Akkupads stehen ohne Akku wechselnde Werte bis 4,2 V, das ist normal.
 4. USB an den Rechner: Der ESP32-S3 meldet sich als serielle Schnittstelle. Erscheint er nicht, `BOOT`
-   mit `GND` verbinden, USB neu stecken und wieder lösen. Firmware wie in [firmware/README.md](../firmware/README.md) aufspielen.
+   an `GND` halten, `EN` kurz an `GND` tippen, dann `BOOT` loslassen. Das geht auch später mit Akku. Firmware wie in [firmware/README.md](../firmware/README.md) aufspielen.
 5. USB abziehen und den Akku anlöten: rot an **+**, schwarz an **−**. Falsch herum zerstört er die Platine.
 6. Laden unter Aufsicht auf nicht brennbarer Unterlage. Strom rund 200 mA, Schluss bei 4,2 V. Wird der Akku
    warm, sofort abziehen.
@@ -89,7 +89,7 @@ genauen Preis zeigt JLCPCB vor dem Bezahlen.
 | U7 | BQ25185 | lädt mit 200 mA bis 4,2 V, versorgt bei USB das Gerät direkt |
 | U8 | RT9080-33 | 3,3 V |
 | J1, U6 | USB-C IPX7, USBLC6 | Laden und Daten, Schutz gegen Entladung |
-| RT1 | NTC 10k | Temperatur unter dem Akku, stoppt das Laden bei Kälte und Hitze |
+| RT1 | NTC 10k | Temperatur unter dem Akku. Die Firmware stoppt das Laden über 43 °C; unabhängig davon stoppt U7 bei etwa 1 °C und 60 °C |
 
 **Abweichung vom Plan:** Der LSM6DSV80X (zusätzlicher Messbereich bis 80 g) ist bei JLCPCB nicht auf Lager.
 Der LSM6DSV16X passt auf dieselben Pads und misst bis 16 g; harte Stöße darüber werden abgeschnitten. Die

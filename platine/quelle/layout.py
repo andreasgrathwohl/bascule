@@ -50,22 +50,21 @@ def line(x0, y0, x1, y1, layer=B, w=0.1):
     s = pcbnew.PCB_SHAPE(b); s.SetShape(pcbnew.SHAPE_T_SEGMENT); s.SetStart(P(x0, y0)); s.SetEnd(P(x1, y1)); s.SetLayer(layer); s.SetWidth(FromMM(w)); b.Add(s)
 def poly(pts, closed=True):
     for a, c in zip(pts, pts[1:] + (pts[:1] if closed else [])): line(*a, *c)
-C = 24.2; Y = 9.2; X = 30.0; W = 15.0   # Aussparungen 5,8 mm für die Schraubdome
+C = 24.2; CO = 24.0; Y = 9.0; X = 30.0; W = 15.0   # Aussparungen 5,8 mm für die Schraubdome
 UX0, UX1, UY = 12.9, 24.1, -14.6          # Stufe für die Buchse
 FX, FY = 38.0, 35.5                        # halber Rahmen: 76 x 71 mm
 TABS = [(-14.5, 1), (4.0, 1), (-9.0, -1), (4.5, -1)]; TW = 1.6   # halbe Stegbreite
 frame = "--rahmen" in sys.argv
-edge_top = [(-C, Y), (-C, W), (C, W), (C, Y)]
-core = [(-X, -Y), (-X, Y), (-C, Y), (-C, W), (C, W), (C, Y), (X, Y), (X, -Y), (C, -Y), (C, UY), (UX0, UY), (UX0, -W), (-C, -W), (-C, -Y)]
+core = [(-X, -Y), (-X, Y), (-CO, Y), (-CO, W), (CO, W), (CO, Y), (X, Y), (X, -Y), (C, -Y), (C, UY), (UX0, UY), (UX0, -W), (-CO, -W), (-CO, -Y)]
 if not frame: poly(core)
 else:
     GX, GY = 33.0, 19.0                    # Innenkante des Rahmens; Spalt 3-4 mm, unten ragt die Buchse 1,5 mm heraus
     poly([(-FX, -FY), (-FX, FY), (FX, FY), (FX, -FY)])
     top = sorted(t for t, s in TABS if s > 0); bot = sorted((t for t, s in TABS if s < 0), reverse=True)
     # Vier getrennte Fräsflächen zwischen den Stegen, je ein geschlossener Zug
-    poly([(top[-1] + TW, W), (C, W), (C, Y), (X, Y), (X, -Y), (C, -Y), (C, UY), (UX0, UY), (UX0, -W), (bot[0] + TW, -W), (bot[0] + TW, -GY), (GX, -GY), (GX, GY), (top[-1] + TW, GY)])
+    poly([(top[-1] + TW, W), (CO, W), (CO, Y), (X, Y), (X, -Y), (C, -Y), (C, UY), (UX0, UY), (UX0, -W), (bot[0] + TW, -W), (bot[0] + TW, -GY), (GX, -GY), (GX, GY), (top[-1] + TW, GY)])
     poly([(bot[0] - TW, -W), (bot[1] + TW, -W), (bot[1] + TW, -GY), (bot[0] - TW, -GY)])
-    poly([(bot[1] - TW, -W), (-C, -W), (-C, -Y), (-X, -Y), (-X, Y), (-C, Y), (-C, W), (top[0] - TW, W), (top[0] - TW, GY), (-GX, GY), (-GX, -GY), (bot[1] - TW, -GY)])
+    poly([(bot[1] - TW, -W), (-CO, -W), (-CO, -Y), (-X, -Y), (-X, Y), (-CO, Y), (-CO, W), (top[0] - TW, W), (top[0] - TW, GY), (-GX, GY), (-GX, -GY), (bot[1] - TW, -GY)])
     poly([(top[0] + TW, W), (top[1] - TW, W), (top[1] - TW, GY), (top[0] + TW, GY)])
     def npth(x, y, d, ref, size=None, mask=0):
         f = pcbnew.FOOTPRINT(b); f.SetReference(ref); f.Reference().SetVisible(False); f.Value().SetVisible(False); f.SetPosition(P(x, y)); f.SetAttributes(pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES | pcbnew.FP_BOARD_ONLY)
@@ -94,7 +93,7 @@ def keep(pts, layers, tracks=True, vias=True, name="", pour=False):
     for x, y in pts: o.Append(P(x, y))
     b.Add(z)
 I = 0.35
-full = [(-24.6, -Y + I), (-24.6, Y - I), (-C + I, Y - I), (-C + I, W - I), (C - I, W - I), (C - I, Y - I), (X - I, Y - I), (X - I, -Y + I), (C - I, -Y + I), (C - I, UY + I), (UX0 - I, UY + I), (UX0 - I, -W + I), (-C + I, -W + I), (-C + I, -Y + I)]
+full = [(-24.6, -Y + I), (-24.6, Y - I), (-CO + I, Y - I), (-CO + I, W - I), (CO - I, W - I), (CO - I, Y - I), (X - I, Y - I), (X - I, -Y + I), (C - I, -Y + I), (C - I, UY + I), (UX0 - I, UY + I), (UX0 - I, -W + I), (-CO + I, -W + I), (-CO + I, -Y + I)]
 for l in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.B_Cu): zone(l, "GND", full, name="GND")
 zone(pcbnew.In2_Cu, "+3V3", full, name="+3V3")
 CU = (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.B_Cu)
@@ -117,11 +116,24 @@ for x, y in [(-17, 11.5), (-17, -11.5), (9, 11.5), (9, -11.5), (20, -11.5)]:
 def text(t, x, y, layer, size=1.0, mirror=False):
     o = pcbnew.PCB_TEXT(b); o.SetText(t); o.SetPosition(P(x, y)); o.SetLayer(layer); o.SetTextSize(VECTOR2I(FromMM(size), FromMM(size))); o.SetTextThickness(FromMM(size * 0.15)); o.SetMirrored(mirror); b.Add(o)
 F, Bk = pcbnew.F_SilkS, pcbnew.B_SilkS
-text("+", 13.5, 12.2, F, 1.8); text("-", 22.6, 12.2, F, 1.8); text("BASCULE 1", -6, 0, F, 2.0); text("AKKU LiPo 1S", 7.2, 12.6, F)
+text("-", 13.5, 12.2, F, 1.8); text("+", 22.6, 12.2, F, 1.8); text("BASCULE 1", -6, 0, F, 2.0); text("AKKU LiPo 1S", 7.2, 12.6, F)
 for i, t in enumerate(["EN", "BOOT", "TX", "RX", "3V3", "GND"]): text(t, -12.5 + i * 2.6, -11.7, Bk, 0.7, True)
 if frame: text("JLCJLCJLCJLC", 0, 27, Bk, 1.0, True); text("BASCULE REV 1  2026-12", 0, 27, F, 1.5)
 b.GetTitleBlock().SetTitle("Bascule"); b.GetTitleBlock().SetRevision("1")
 # Masse und 3,3 V der kleinen Teile gleich mit eigenem Via anbinden, bevor Bahnen den Platz belegen
+def bahn(n, pts, layer, w):
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        t = pcbnew.PCB_TRACK(b); t.SetStart(P(x0, y0)); t.SetEnd(P(x1, y1)); t.SetLayer(layer); t.SetWidth(FromMM(w)); t.SetNet(net(n)); t.SetLocked(True); b.Add(t)
+def via(n, x, y):
+    v = pcbnew.PCB_VIA(b); v.SetPosition(P(x, y)); v.SetWidth(FromMM(0.5)); v.SetDrill(FromMM(0.3)); v.SetNet(net(n)); v.SetLocked(True); b.Add(v)
+FC, BC = pcbnew.F_Cu, pcbnew.B_Cu
+# USB und Ladestrom von Hand: Der Autorouter führt sie sonst weit außen herum
+bahn("USB_CP", [(18.25, -7.9), (18.25, -9.15)], FC, 0.15); bahn("USB_CP", [(18.25, -8.85), (19.25, -8.85), (19.25, -7.9)], FC, 0.15); via("USB_CP", 18.25, -9.15)
+bahn("USB_CP", [(18.25, -9.15), (17.55, -8.45), (17.55, -3.46)], BC, 0.2)
+bahn("USB_CN", [(17.75, -7.9), (17.75, -7.05), (18.7, -7.05)], FC, 0.15); bahn("USB_CN", [(18.75, -7.9), (18.75, -7.0)], FC, 0.15); via("USB_CN", 18.75, -7.0)
+bahn("USB_CN", [(18.75, -7.0), (19.45, -6.3), (19.45, -3.46)], BC, 0.2)
+bahn("VBUS", [(20.9, -7.9), (20.9, -7.0)], FC, 0.3); via("VBUS", 20.9, -7.0)
+bahn("VBUS", [(20.9, -7.0), (20.45, -6.55), (20.45, -1.35), (20.9, -0.9), (23.6, -0.9), (23.83, -0.67)], BC, 0.3); bahn("VBUS", [(23.83, -0.1), (23.83, -1.8)], BC, 0.2)
 from vias import Setzer
 s = Setzer(b, fest=True); ok = True
 zuerst = ["U2", "C4", "C5", "U7", "R13", "R14", "C12", "C13", "C14", "C16", "C17"]

@@ -1,0 +1,193 @@
+# Bascule – Plan für die App
+
+Entwurf der Bildschirme (bedienbar): <https://claude.ai/artifact/R7k7eRKTg2eN91vonjGSNb>
+Stand: 2026-12-29. Von der App selbst gibt es noch keinen Code.
+
+## 1. Worum es geht
+
+Die Auswertung ist das Produkt. Jede Seite beginnt mit einem Satz, der sagt, was
+an diesem Ritt auffällt, und erst dann mit Zahlen.
+
+1. **Was haben wir gemacht?** Gangarten, Hände, Strecke, Sprünge.
+2. **Wie war es gegen das Übliche dieses Pferds?** Nicht gegen andere Pferde.
+3. **Wo im Ritt ist es passiert?** Jeder Befund führt zur Stelle.
+4. **Entwickelt sich etwas?** Über Wochen, mit Hufschmied, Sattel und Pausen.
+
+**„Üblich“** ist der Bereich aus den letzten zwölf vergleichbaren Ritten: gleiche
+Sportart, Gangart, Hand und Boden. Unter sechs Ritten zeigt die App nur die Werte.
+**Jeder Wert trägt seine Unsicherheit.** Auffällig heißt: außerhalb des üblichen
+Bereichs *und* weiter weg, als die Messung schwankt.
+
+## 2. Drei Sportarten
+
+Der Sensor nimmt immer alles auf. Die Sportart bestimmt nur, welche Auswertung
+vorn steht. Sie lässt sich nach dem Ritt ändern, auch für einen Abschnitt
+(Dressurarbeit vor dem Springen).
+
+Bedeutung der Spalte „Sicher?“: **misst** = direkt aus den Daten · **schätzt** =
+über ein Rechenmodell, am eigenen Pferd zu prüfen · **Hinweis** = nur im Vergleich
+zu sich selbst brauchbar · **+Bein** = braucht zusätzliche eigene Sensoren (§3).
+
+### Alle Sportarten
+
+| Wert | Weg | Sicher? |
+|---|---|---|
+| Gangart, Minuten je Gangart | Muster und Takt der Bewegung | misst |
+| **Linke / rechte Hand**, Minuten und Wechsel | Drehrate und GPS-Kurs über mehrere Sekunden; Geraden zwischen zwei Bögen zählen zur Hand davor | schätzt; Bahnregeln der Halle prüfen |
+| Rechts- / Linksgalopp, Außengalopp | seitliche Bewegung und Drehung im Galoppsprung, verglichen mit der Hand | schätzt |
+| Übergänge, Pausen, Trainingsblöcke | Wechsel der Gangart | misst |
+| Strecke, Tempo, Sprunglänge | GPS | misst draußen, **fehlt in der Halle** |
+| Belastung | Summe der Stöße und Arbeit je Gangart | schätzt |
+
+### Dressur
+
+| Wert | Weg | Sicher? |
+|---|---|---|
+| Zeit je Gangart **und** Hand | siehe oben, als Tabelle und geteilter Verlauf | schätzt |
+| **Taktreinheit** | Schwankung von Tritt zu Tritt, getrennt nach Gangart; Stellen mit Taktverlust | misst |
+| Reihenfolge der Beine (passartiger Schritt, Viertakt im Galopp) | Auffußen jedes Beins | **+Bein**, vier Sensoren |
+| **Bewegung**: Auf und Ab, Schwebephase | Weg nach oben je Tritt, Zeit nahe der Schwerelosigkeit | schätzt |
+| Gleichmaß links/rechts im Trab | Unterschied der beiden Tritthälften; Leichttraben verfälscht und wird getrennt | schätzt |
+| Tempo halten in Verstärkung und Versammlung | Takt, Auf und Ab, draußen Trittlänge | misst / schätzt |
+| Bögen: Größe, gleichmäßige Biegelinie | Drehrate mit Tempo, draußen GPS | schätzt |
+| **Untertritt** | Winkel, um den das Hinterbein nach vorn greift, je Seite | **+Bein**, zwei Sensoren hinten |
+| Übertreten in Zentimetern | zusätzlich vorn und eine Eichung an Hufspuren | **+Bein**, vier Sensoren |
+| **Gewichtsaufnahme der Hinterhand** | Gurt: Rumpf vorn höher als im Arbeitstrab. Mit Beinsensoren: Standzeit hinten, zeitlicher Abstand diagonaler Beine | nur **Hinweis**, auch mit Beinsensoren |
+
+Eine Last in Kilogramm oder Prozent zeigt die App nie: Das messen nur Kraftplatten.
+
+### Springen
+
+| Wert | Weg | Sicher? |
+|---|---|---|
+| Sprünge erkennen, Zahl, Rhythmus im Parcours | Absprung, Flug, Landestoß | misst |
+| Höhe, Weite, Absprungwinkel, Bahn | Flugzeit und Bewegung zwischen Absprung und Landung | schätzt |
+| Landestoß | ±80-g-Kanal | misst am Gurt, nicht am Bein |
+| Anritt: letzte vier Galoppsprünge, Tempo, Takt | je Galoppsprung | misst / schätzt |
+| Galoppsprünge zwischen Hindernissen | zählen | misst |
+| Zu dicht, passend, zu weit | letzter Galoppsprung gegen den eigenen üblichen | schätzt |
+| Ermüdung | erste gegen letzte Sprünge des Ritts | misst als Trend |
+
+Die Höhe ist der Weg des Sensors, nicht die Höhe des Hindernisses.
+
+### Gelände
+
+| Wert | Weg | Sicher? |
+|---|---|---|
+| Karte, Tempo je Abschnitt, Zieltempo und Idealzeit | GPS | misst |
+| Zeitverlust an jedem Sprung | Tempo davor und danach gegen das Mittel | schätzt |
+| Steigung, Höhenmeter | GPS, mit Luftdrucksensor deutlich besser | schätzt |
+| Galopp bergauf, bergab, je Boden | Sprunglänge und Takt nach Steigung; Boden trägt man ein | misst / schätzt |
+| Nachlassen über die Strecke | gleiche Steigung, früh gegen spät | schätzt |
+| Erholung nach dem Galopp | nur die Zeit bis zum ruhigen Schritt; **ein Puls fehlt** | Hinweis |
+
+## 3. Untertritt und Hinterhand: der ehrliche Weg
+
+Ein Sensor am Gurt spürt den Rumpf, nicht die Beine. Eine App, die daraus einen
+Untertritt in Zentimetern macht, rät. Deshalb zwei Stufen:
+
+- **Stufe 1, nur Gurt:** Takt, Schwung, Hände, Gangarten, dazu die Neigung des
+  Rumpfs als Hinweis. Verglichen wird nur innerhalb eines Ritts, weil der Sensor
+  nie zweimal genau gleich sitzt.
+- **Stufe 2, zwei weitere selbst gebaute Sensoren** an den hinteren Röhrbeinen,
+  unter der Gamasche: dieselbe Firmware mit anderer Messstelle. Ohne GPS werden
+  sie kleiner. Damit gibt es Untertritt je Seite, Auffußen und Standzeit hinten.
+
+Firmware und Format können das schon unterscheiden und die Uhren abgleichen. Es
+fehlt das Beingehäuse. Vorher klären: Sitz, Druck und Scheuern, und was
+passiert, wenn das Pferd sich darauf tritt.
+
+Was die Suche dazu ergab (nur Auszüge gelesen, die Volltexte waren von hier nicht
+abrufbar): Beinsensoren sind der Weg, der für Auffußen
+[am genauesten](https://pmc.ncbi.nlm.nih.gov/articles/PMC8312981/) war; Sensoren am
+Rumpf liefern dafür nur begrenzt Werte
+([Übersicht](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10386433/)).
+In der Piaffe trug die Hinterhand
+[anteilig mehr](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7915051/) als in Trab und
+Passage. Ob die Rumpfneigung das am Gurt sichtbar macht, ist offen;
+[eine Studie](https://pmc.ncbi.nlm.nih.gov/articles/PMC5623309) untersuchte
+den Zusammenhang an drei Pferden. Eine Prüfung von Untertritt
+in der Versammlung mit solchen Sensoren habe ich nicht gefunden. Vor dem Bau von
+Stufe 2 die Volltexte lesen.
+
+## 4. Die Bildschirme
+
+| Seite | Kern |
+|---|---|
+| **Pferde** | neuer Ritt vom Sensor, je Pferd ein Satz und das Muster des letzten Ritts |
+| **Ritt: Dressur** | nach Hand geteilter Verlauf: oben links, unten rechts, Farbe = Gangart. Darunter Gangart × Hand, Takt jedes Tritts, Bewegung, Hinterhand |
+| **Ritt: Springen** | Verlauf mit Sprüngen, Werte gegen das Übliche je Hand, alle Sprünge |
+| **Einzelner Sprung** | Flugbahn über der üblichen, Anritt und Landung je Galoppsprung |
+| **Ritt: Gelände** | Spur nach Tempo, Tempo über Höhenprofil, Zieltempo wählbar |
+| **Verlauf** | ein Wert über Wochen, mit Ereignissen, und was sich gleichzeitig änderte |
+| **Live** | aus der Ferne lesbar, Farbe = Gangart; Dressur zeigt die Zeit je Hand |
+| **Vergleich (Tablet)** | zwei Sprünge oder Ritte übereinander, Video daneben |
+| **Sensor** | koppeln am Kabel, Akku, Speicher, Messstelle |
+
+**Gestaltung:** Der Ritt ist ein Bild, das man wiedererkennt: ein Muster aus
+Balken, deren Farbe die Gangart und deren Höhe die Bewegung zeigt. Es zieht sich
+durch alle Seiten. Hellblau Schritt, Blau Trab, Nachtblau Galopp; Orange
+gehört allein den Sprüngen und Auffälligkeiten. Eine Schrift (Archivo), große
+Zahlen, 44 px Tippfläche, keine Punktzahl und keine Ampel für „gut geritten“.
+
+## 5. Vom Sensor zum Satz
+
+```
+Seiten vom Sensor → prüfen → Proben mit Uhrzeit → Lage des Sensors bestimmen
+→ Tritte und Sprünge finden → Gangart → Hand → Werte je Tritt
+→ Abschnitte → Vergleich mit dem Üblichen → Satz
+```
+
+- **Lage zuerst:** Schwerkraft gibt oben und unten, Antritt und Trab geben vorn.
+  So ist egal, wie schief der Sensor sitzt.
+- **Grundeinheit ist der Tritt.** Zu jedem Tritt gehören Zeit, Gangart, Hand, Dauer,
+  Auf und Ab, Neigung, Tempo. Alles andere sind Fragen an diese Liste.
+- **Sätze aus Regeln,** nicht erfunden: Jeder Satz nennt Wert, Vergleich und
+  Stelle. Nichts Auffälliges heißt „alles wie üblich“.
+- **Rohdaten bleiben.** Wird ein Rechenweg besser, rechnet die App alte Ritte neu.
+- **Formeln mit Fassung:** Vergleiche nur zwischen Ritten derselben Fassung.
+
+## 6. Technik
+
+React, TypeScript und Capacitor für iPhone, iPad, Android; Bluetooth über
+`bluetooth-le`. Auswertung als eigenes Paket ohne Oberfläche in einem
+Hintergrund-Thread, am PC mit denselben Dateien prüfbar. Kopfdaten und Tritte in
+SQLite, Rohdaten als Datei je Ritt. Kein Server, kein Konto. Sicherung und
+Umzug zwischen Handy und Tablet als eine Datei.
+
+Eine Stunde sind rund 26 MB. Wie lange Bluetooth dafür braucht, zeigt erst
+die Messung am Entwicklungsboard; dauert es zu lange, kommt WLAN dazu.
+
+## 7. Reihenfolge
+
+| Schritt | Ergebnis | Fertig, wenn |
+|---|---|---|
+| **A Auswertung am PC** | Tritte, Gangart, Hand aus aufgezeichneten Ritten | gegen Video geprüft, siehe §8 |
+| **B App-Gerüst** | koppeln, übertragen, Pferde, Rittliste | 1 Stunde fehlerfrei übertragen, auch mit Abbruch |
+| **C Dressur** | Hand, Gangart, Takt, Bewegung | Werte aus §8 erreicht |
+| **D Springen** | Sprünge, Anritt, Vergleich | ebenso |
+| **E Gelände** | Karte, Zieltempo, Steigung | ebenso |
+| **F Verlauf und Live** | Übliches, Sätze, Trend | 12 Ritte je Pferd |
+| **G Beinsensoren** | Untertritt, Standzeit hinten | Beingehäuse geprüft |
+
+Dressur zuerst: Hand, Gangart und Takt brauchen alle anderen auch.
+
+## 8. Prüfen
+
+| Wert | Vergleich | Ziel |
+|---|---|---|
+| Gangart | Video, Minute für Minute | ≥ 95 % der Zeit |
+| Hand | Video, Halle und Platz | ≥ 95 % der Zeit, Wechsel ± 1 |
+| Rechts-/Linksgalopp | Video | ≥ 95 % der Galoppsprünge |
+| Takt | Zeitlupe, 100 Tritte je Gangart | ± 2 % |
+| Taktverlust | zwei Personen markieren am Video, ohne die Werte zu kennen | Übereinstimmung wie zwischen den beiden |
+| Sprung erkannt | Video | ≥ 98 % |
+| Höhe, Weite | Zeitlupe mit Messlatte | ≤ 10 % |
+| Untertritt (Stufe 2) | Zeitlupe von der Seite, Marker an den Beinen | ± 3° |
+| derselbe Ritt, zwei Sensoren | nebeneinander am Gurt | Unterschied kleiner als das angezeigte ± |
+
+Die Zahlen im Entwurf, auch jedes ±, sind Beispiele. Die echten kommen aus dieser
+Prüfung.
+
+**Grenze:** Die App stellt keine Diagnose. Bleibt eine Auffälligkeit, ist das ein
+Fall für Tierarzt oder Hufschmied.

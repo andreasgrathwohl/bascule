@@ -3,13 +3,14 @@
 Der Name: „Bascule“ heißt im Springsport die Rückenwölbung des Pferdes über
 dem Hindernis.
 
-Stand: 2026-12-28 · Status: Gehäuse entworfen, Schaltung noch nicht
-gezeichnet, nichts bestellt, gedruckt oder am Pferd geprüft.
+Stand: 2026-12-29 · Status: Gehäuse entworfen, Firmware läuft in der
+Simulation, App geplant und gestaltet. Schaltung noch nicht gezeichnet, nichts
+bestellt, gedruckt oder am Pferd geprüft.
 
 **Ziel:** eigener Sensor am Sattelgurt und eigene App (iPhone, iPad,
 Android-Handy und -Tablet) für die eigenen Pferde. Funktionsumfang wie Alogo
-Move Pro. Kein Verkauf, kein Teil einer anderen App, keine gekauften
-Fremdsensoren.
+Move Pro, für **Dressur, Springen und Gelände**. Kein Verkauf,
+kein Teil einer anderen App, keine gekauften Fremdsensoren.
 
 **Vorgabe:** so klein und leicht wie möglich, keine beweglichen Teile. Also
 keine Speicherkarte, kein Akkuhalter, keine Taster, keine Klappe.
@@ -47,7 +48,8 @@ Mit „Annahme“ Markiertes ist geschätzt, nicht angeboten oder gemessen.
 | Laden | wasserdichte USB-C-Buchse (IP67), keine Klappe | einzige Öffnung |
 | Bedienung | Bewegung und App; LED scheint durch die Wand | kein Taster |
 
-- **Speicher:** 23–40 MB/h, 512 MB reichen für rund 12 Stunden. Danach
+- **Speicher:** rund 26 MB/h (aus der Simulation), 512 MB reichen für rund
+  19 Stunden. Danach
   überträgt die App die Ritte und gibt den Platz frei.
 - **Laufzeit:** 400 mAh bei angenommenen 150 mW ≈ **8 h**. Dafür bleibt der
   Funk beim Reiten aus und der Rechner schläft zwischen den Messblöcken.
@@ -97,51 +99,20 @@ rund 3,5 g.
 - [ ] Dichtheit: gedruckte Schale kann durchlässig sein, vorher tauchen
 - [ ] Schaltung, Laden und Akku von einer Fachperson prüfen lassen
 
-## 5. Die App
+## 5. Firmware und App
 
-- **Eigenständig**, ein Code für iPhone, iPad und Android (React + Capacitor,
-  Bluetooth über
-  [bluetooth-le](https://github.com/capacitor-community/bluetooth-le)).
-- **Ohne Server und Konto:** Pferde, Ritte und Auswertung liegen auf dem Gerät.
-  Austausch zwischen Handy und Tablet per Datei; automatischer Abgleich ist
-  später möglich.
-- **Installation:** Android direkt als Datei. Für iPhone/iPad braucht es das
-  Entwicklerkonto und einen Mac oder Cloud-Dienst zum Bauen.
-
-| Seite | Inhalt |
-|---|---|
-| Pferde | eigene Pferde, letzter Ritt, Verlauf |
-| Ritt | Gangarten auf der Zeitachse, Kernwerte, Vergleich zum üblichen Wert des Pferdes |
-| Sprünge | Liste, 3D-Bahn, zwei Sprünge übereinander |
-| Karte | Spur nach Gangart oder Tempo |
-| Vergleich (Tablet) | zwei Ritte, Kurven, Video daneben, Export CSV/PDF |
-| Live (Tablet am Platz) | Gangart, Takt, letzter Sprung; Reichweite erst testen |
-| Sensor | koppeln, Akku, Speicher, Update |
-
-### Messwerte in Reihenfolge
-
-1. Gangart, Takt, Zeit je Hand, Strecke, Tempo, Länge des Galoppsprungs
-2. Höhe des Galoppsprungs, Belastung in g, Regelmäßigkeit, Symmetrie im Trab,
-   Neigung, Sprünge erkennen und zählen
-3. Sprunghöhe, -weite, Absprungwinkel, 3D-Bahn, Galoppsprünge zwischen
-   Hindernissen, Veränderung über Wochen
-
-Grenzen: „Sprunghöhe“ ist der Weg des Sensors, nicht die Hindernishöhe. Ein
-Sensor am Rumpf zeigt nicht, welches Bein betroffen ist, und ersetzt keinen
-Tierarzt. In der Halle sind Tempo und Länge nur geschätzt.
+- **Firmware:** [`firmware/`](firmware), Aufzeichnung und Bluetooth in
+  [`docs/FORMAT.md`](docs/FORMAT.md). Gebaut und in der Simulation geprüft, auf
+  echter Hardware noch nicht.
+- **App:** [`APP.md`](APP.md) mit Sportarten, Auswertungen, Grenzen und Reihenfolge.
+- **Untertritt und Hinterhand** brauchen zwei weitere eigene Sensoren an den
+  Hinterbeinen; das Beingehäuse ist noch nicht entworfen.
 
 ## 6. Prüfen, ob die Zahlen stimmen
 
-| Wert | Vergleich | Ziel |
-|---|---|---|
-| Gangart | Video | ≥ 95 % der Zeit |
-| Takt | Zeitlupe | ± 2 % |
-| Länge des Galoppsprungs | abgezogener Platz, Hufspuren mit Maßband | ≤ 10 % draußen |
-| Sprung erkannt | Video | ≥ 98 % |
-| Sprunghöhe, -weite | Zeitlupe von der Seite mit Messlatte | ≤ 10 % |
-
-Zum Vergleich Alogo in der [Studie](https://pmc.ncbi.nlm.nih.gov/articles/PMC10181332/):
-10,5–20,7 % bei Galoppsprüngen, 5,5–29,2 % bei Sprüngen.
+Zielwerte und Vergleiche stehen in `APP.md` §8. Zum Einordnen Alogo in der
+[Studie](https://pmc.ncbi.nlm.nih.gov/articles/PMC10181332/): 10,5–20,7 %
+Abweichung bei Galoppsprüngen, 5,5–29,2 % bei Sprüngen.
 
 ## 7. Eigenständig bleiben
 

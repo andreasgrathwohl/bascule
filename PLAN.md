@@ -75,28 +75,31 @@ Weiterbearbeiten, Quelle in `gehaeuse/quelle/`.
 
 | | Bascule (Entwurf) | Alogo Move Pro |
 |---|---|---|
-| Maße | **65 × 35 × 14,4 mm** | 115 × 58 × 26 mm |
-| Gewicht | **ca. 37 g** (berechnet) | 127 g |
+| Maße | **64,2 × 34,2 × 14,4 mm** | 115 × 58 × 26 mm |
+| Gewicht | **ca. 32 g** mit PA12 (berechnet) | 127 g |
 
-Aufteilung: Druckteile 17 g, Akku 7 g, GPS 5,6 g, Platine 3,2 g, übrige Teile
-rund 3,5 g.
+Aufteilung: Druckteile 12,5 g, Akku 7 g, GPS 5,6 g, Platine 3,2 g, übrige Teile rund 3,7 g. Die früheren
+37 g galten für PETG; der alte Entwurf hätte in PA12 13,6 g statt 12,5 g gewogen. In PETG wären es jetzt 15,8 g.
 
-- **Aufbau:** Schale außen, Bodenplatte zum Pferd, vier Schrauben 2 × 6 mm.
-  Dazwischen eine Fuge für neutral vernetzendes Silikon als Dichtung.
-- **Befestigung:** Klettband bis 22 mm Breite in der Rinne, außen am Gurt, nie
+- **Aufbau:** Der Boden zum Pferd trägt Platine, Akku und die Wand mit der USB-Öffnung. Die Schale kommt gerade von oben
+  darüber, vier Schrauben 2 × 10 mm von unten. Der vorige Entwurf ließ sich nicht zusammenbauen, weil die USB-Buchse
+  in die geschlossene Wand ragte. Schritt für Schritt: [gehaeuse/README.md](gehaeuse/README.md).
+- **Dichtung:** Ring an der USB-Buchse, mit Keilen einstellbar gepresst; Silikon um Boden und USB-Wand. Nicht erprobt.
+- **Befestigung:** Klettband bis 22 mm Breite in der 0,5 mm tiefen Rinne, außen am Gurt, nie
   zwischen Gurt und Pferd. Das Band bleibt neben der GPS-Antenne.
-- **Druck:** PETG oder PA12, 4 Wände, 100 % Füllung. Schale mit der Außenseite
-  aufs Bett, Boden flach; beide ohne Stützen.
-- **Belastung (Rechnung):** 150 N von außen auf den Akkubereich, 40 °C, kurz:
-  geschätzt 2,4-fache Reserve bei Ziel 2, Durchbiegung 0,4 mm bei 0,7 mm Luft
-  zum Akku. Huftritt, Sturz und Dauerlast sind nicht gerechnet.
+- **Druck:** PA12 im Pulverdruck, Wände 1,6 mm.
+- **Belastung (Rechnung):** 150 N von außen auf die Gurtrinne, 40 °C, kurz: Die Decke senkt sich 0,49 mm bei 0,7 mm Luft
+  zum Akku, der alte Entwurf 0,50 mm nach derselben Rechnung. Trifft dieselbe Kraft nur 1 cm², berührt die Decke den
+  Akku, bei beiden. Annahmen stehen in der Gehäuse-Anleitung. Huftritt, Sturz und Dauerlast sind nicht gerechnet.
 
 ### Offen, bevor bestellt wird
 
-- [x] USB-C-Buchse gewählt, Ausschnitt und Dichtfläche nach Datenblatt (`gehaeuse/quelle/schale.py`)
+- [x] USB-C-Buchse gewählt, Ausschnitt und Dichtfläche nach Datenblatt (`gehaeuse/quelle/boden.py`)
 - [ ] Akku: genaue Maße und Gewicht des gekauften Modells; Anbieter weichen ab
 - [x] Luftdrucksensor weggelassen
-- [ ] Dichtring der USB-Buchse beschaffen und Sitz am ersten Gehäuse prüfen
+- [x] Zusammenbau am Rechner geprüft (`gehaeuse/quelle/pruefen_montage.py`)
+- [ ] Dichtring der USB-Buchse beschaffen, Sitz und Spalt (0,8 bis 1,0 mm) am ersten Gehäuse prüfen
+- [ ] Gurtband: hält es in der flacheren Rinne?
 - [ ] Empfang von GPS und Bluetooth am Gurt
 - [ ] Dichtheit: gedruckte Schale kann durchlässig sein, vorher tauchen
 - [ ] Schaltung, Laden und Akku von einer Fachperson prüfen lassen

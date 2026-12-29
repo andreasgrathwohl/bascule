@@ -1,7 +1,8 @@
 # Bascule – Plan für die App
 
 Entwurf der Bildschirme (bedienbar): <https://claude.ai/artifact/R7k7eRKTg2eN91vonjGSNb>
-Stand: 2026-12-29. Von der App selbst gibt es noch keinen Code.
+Stand: 2026-12-29. Von der Oberfläche gibt es noch keinen Code; die Auswertung hat
+begonnen ([auswertung/](auswertung)): Gangart, Hand und Takt.
 
 ## 1. Worum es geht
 
@@ -89,7 +90,7 @@ Untertritt in Zentimetern macht, rät. Deshalb zwei Stufen:
 - **Stufe 1, nur Gurt:** Takt, Schwung, Hände, Gangarten, dazu die Neigung des
   Rumpfs als Hinweis. Verglichen wird nur innerhalb eines Ritts, weil der Sensor
   nie zweimal genau gleich sitzt.
-- **Stufe 2, zwei weitere selbst gebaute Sensoren** an den hinteren Röhrbeinen,
+- **Stufe 2, zurückgestellt: zwei weitere selbst gebaute Sensoren** an den hinteren Röhrbeinen,
   unter der Gamasche: dieselbe Firmware mit anderer Messstelle. Ohne GPS werden
   sie kleiner. Damit gibt es Untertritt je Seite, Auffußen und Standzeit hinten.
 

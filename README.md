@@ -9,7 +9,8 @@ Für Dressur, Springen und Gelände.
 |---|---|
 | [PLAN.md](PLAN.md) | Gesamtplan, Bauteile, Kosten |
 | [APP.md](APP.md) | App: Auswertungen je Sportart, Grenzen, Reihenfolge |
+| [auswertung/](auswertung) | Gangart, Hand und Takt aus den Rohdaten |
 | [firmware/](firmware) | Software der Platine, in der Simulation geprüft |
 | [docs/FORMAT.md](docs/FORMAT.md) | Aufzeichnung und Bluetooth |
 | [gehaeuse/](gehaeuse) | 3D-Druck-Dateien |
-| [tools/ritt.mjs](tools/ritt.mjs) | Ritt auslesen, als CSV speichern |
+| [tools/](tools) | `ritt.mjs` liest einen Ritt aus, `auswerten.mjs` wertet ihn aus |

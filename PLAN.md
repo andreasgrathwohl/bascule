@@ -106,7 +106,7 @@ rund 3,5 g.
   echter Hardware noch nicht.
 - **App:** [`APP.md`](APP.md) mit Sportarten, Auswertungen, Grenzen und Reihenfolge.
 - **Untertritt und Hinterhand** brauchen zwei weitere eigene Sensoren an den
-  Hinterbeinen; das Beingehäuse ist noch nicht entworfen.
+  Hinterbeinen. Zurückgestellt; zuerst kommt der Gurtsensor.
 
 ## 6. Prüfen, ob die Zahlen stimmen
 

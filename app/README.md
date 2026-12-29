@@ -22,6 +22,8 @@ Protokoll wie die Firmware und liefert 22 künstliche Ritte aus Dressur, Springe
   Aufbau in [docs/FORMAT.md](../docs/FORMAT.md). Einspielen fügt nur hinzu und überschreibt nichts.
 - `src/analysis`: Auswertung im Hintergrund, Vergleich mit dem Üblichen, Sätze.
 - Live rechnet mit `auswertung/src/live.ts`, denselben Rechenwegen wie der fertige Ritt.
+- `src/training`: Pläne (`plan.ts`), Ablauf und Ansagen (`coach.ts`, reine Rechnung), Stimme und
+  Vibration (`voice.ts`), laufendes Training (`session.ts`).
 - `src/ui`: Seiten. `src/demo`: Beispielsensor.
 
 ## Noch offen
@@ -30,7 +32,8 @@ Protokoll wie die Firmware und liefert 22 künstliche Ritte aus Dressur, Springe
   Die Android-Fassung lässt sich bauen, für iPhone und iPad ist auch das ungeprüft.
 - Übertragung nur bei geöffneter App. Das Teilen-Fenster der Sicherung und eine Sicherung über
   Hunderte MB sind nur im Browser geprüft, nicht auf einem Handy.
-- Das Livebild kennt kein Tempo: Der Sensor schickt darin nur Bewegung, kein GPS.
-- Boden eintragen im Gelände, Ereignisse in der Entwicklung (Hufschmied, Sattel), dunkles Aussehen.
+- Stimme, Vibration und Mitteilungen im Training sind auf keinem echten Handy geprüft. Tempo live
+  braucht die Firmware ab dem Stand mit Tempo in „Zustand“.
+- Ereignisse in der Entwicklung (Hufschmied, Sattel).
 - Schwellen für „als üblich“ sind Annahmen (`MARGIN` in `insight.ts`).
 - App-Symbol ist noch das von Capacitor.

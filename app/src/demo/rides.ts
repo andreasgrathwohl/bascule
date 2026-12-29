@@ -5,8 +5,8 @@ import { encode } from './encode.ts';
 
 const DAY = 86_400;
 
-/** Acht künstliche Dressurritte, sieben Springritte und sieben Geländeritte, alle verkürzt. */
-export const exampleRides = (nowMs: number): DemoRide[] => [...dressage(nowMs), ...jumping(nowMs), ...outside(nowMs)];
+/** Acht künstliche Dressurritte, sieben Springritte und sieben Geländeritte und ein Intervalltraining, alle verkürzt. */
+export const exampleRides = (nowMs: number): DemoRide[] => [...dressage(nowMs), ...jumping(nowMs), ...outside(nowMs), endurance(nowMs)];
 
 /** Runde über einen Hügel. Der letzte wird absichtlich zum Ende kürzer im Galoppsprung und schneller im Takt. */
 export function outside(nowMs: number): DemoRide[] {
@@ -21,6 +21,14 @@ export function outside(nowMs: number): DemoRide[] {
     const hill = (d: number) => 11 * (1 - Math.cos((2 * Math.PI * Math.min(d, 1500)) / 750)) + 2.5 * Math.sin(d / 60);
     return { id: i + 16, pages: encode({ ...r, track: track(parts, r, { hill, jumpCost: 0.7 + 0.1 * w, seed: 5 + i, noise: 0.7 }).points }, i + 16, 3, start), startUnix: start, seconds: Math.round(r.index[r.index.length - 1] / r.rate), sport: 3, flags: 0 };
   });
+}
+
+/** Drei gleich lange Galopps mit Schritt dazwischen. Der letzte hat absichtlich kürzere Sprünge bei gleichem Tempo. */
+export function endurance(nowMs: number): DemoRide {
+  const p = (gait: Part['gait'], s: number, hand: Hand, speed: number, x: Partial<Part> = {}): Part => ({ gait, s, hand, v: speed, turn: 3, ...x }), work = (hand: Hand, hz: number) => p('canter', 80, hand, 6.6, { hz }), rest = (hand: Hand) => p('walk', 45, hand, 1.7);
+  const parts = [p('walk', 30, 'left', 1.7), p('trot', 35, 'left', 3.6), work('left', 1.68), rest('left'), work('right', 1.7), rest('right'), work('left', 1.8), p('walk', 40, 'left', 1.6)];
+  const start = Math.floor(nowMs / 1000) - DAY - 9000, r = ride(parts, { seed: 77, bias: 0.6 });
+  return { id: 23, pages: encode({ ...r, track: track(parts, r, { hill: (d) => 2 * Math.sin(d / 90), jumpCost: 0.7, seed: 9, noise: 0.7 }).points }, 23, 3, start), startUnix: start, seconds: Math.round(r.index[r.index.length - 1] / r.rate), sport: 3, flags: 0 };
 }
 
 /** Der letzte ist absichtlich länger in der Luft. */

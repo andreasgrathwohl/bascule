@@ -2,6 +2,7 @@ import { LiveRide, type LiveView } from 'bascule-auswertung/live';
 import { ANALYSIS_VERSION, LEVEL_S, type Analysis } from 'bascule-auswertung';
 import { useSyncExternalStore } from 'react';
 import { analyseFile, makeExamples } from '../analysis/client.ts';
+import { intervalHeadline, intervalsOf } from '../analysis/intervals.ts';
 import { comparable, headline, pattern, toMetrics } from '../analysis/insight.ts';
 import { crossHeadline, crossMetrics } from '../analysis/cross.ts';
 import { jumpHeadline, jumpMetrics } from '../analysis/jumps.ts';
@@ -12,7 +13,8 @@ import { transferRide } from '../sensor/transfer.ts';
 import { analysisName, matchHorses, plan, rawName, readBackup, restoreRide, saveable, writeBackup, type Backup, type Plan } from './backup.ts';
 import { openFiles, type Files } from './files.ts';
 import { clearShared, shareTarget } from './share.ts';
-import type { Horse, Library, Ride } from './types.ts';
+import { TEMPLATES, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
+import type { Ground, Horse, Library, Ride } from './types.ts';
 
 export interface SensorView {
   phase: 'off' | 'connecting' | 'on' | 'transfer';
@@ -24,13 +26,13 @@ export interface SensorView {
   progress: { ride: number; index: number; count: number; share: number } | null;
   error: string | null;
 }
-export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; busy: string | null; sensor: SensorView; live: LiveState | null; backup: BackupState }
+export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; plans: TrainingPlan[]; trainings: Training[]; busy: string | null; sensor: SensorView; live: LiveState | null; backup: BackupState }
 export interface LiveState { since: number; view: LiveView; /** Verbindung weg, die Aufnahme im Sensor läuft weiter */ lost: boolean; example: boolean }
 export interface BackupState { phase: 'idle' | 'save' | 'restore'; share: number; note: string | null; error: string | null }
 const IDLE: BackupState = { phase: 'idle', share: 0, note: null, error: null };
 
 const OFF: SensorView = { phase: 'off', name: '', example: false, status: null, fresh: [], progress: null, error: null };
-let state: State = { loaded: false, error: null, horses: [], rides: [], busy: null, sensor: OFF, live: null, backup: IDLE };
+let state: State = { loaded: false, error: null, horses: [], rides: [], plans: TEMPLATES, trainings: [], busy: null, sensor: OFF, live: null, backup: IDLE };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((f) => f()); };
 const setSensor = (patch: Partial<SensorView>) => set({ sensor: { ...state.sensor, ...patch } });
@@ -45,7 +47,7 @@ let files: Files, sensor: Sensor | null = null, stop = false;
 let saving: Promise<void> = Promise.resolve();
 function save(): Promise<void> {
   saving = saving.catch(() => {}).then(() => {
-    const lib: Library = { format: 1, horses: state.horses, rides: state.rides };
+    const lib: Library = { format: 1, horses: state.horses, rides: state.rides, plans: state.plans, trainings: state.trainings };
     return files.writeText(LIBRARY, JSON.stringify(lib));
   });
   saving.catch((e) => set({ error: `Speichern hat nicht geklappt: ${message(e)}` }));
@@ -57,7 +59,7 @@ export async function load() {
   try {
     files = openFiles();
     const text = await files.readText(LIBRARY);
-    if (text) { const lib = JSON.parse(text) as Library; set({ horses: lib.horses, rides: lib.rides }); }
+    if (text) { const lib = JSON.parse(text) as Library; set({ horses: lib.horses, rides: lib.rides, plans: lib.plans ?? TEMPLATES, trainings: lib.trainings ?? [] }); }
     set({ loaded: true });
     void clearShared();
     void analysePending();
@@ -96,7 +98,8 @@ function refreshHeadline(id: string, a: Analysis) {
   const ride = state.rides.find((r) => r.id === id);
   if (!ride?.metrics) return;
   const m = ride.metrics, before = comparable(ride, state.rides), general = () => headline(a, m, before);
-  patchRide(id, { headline: ride.sport === 2 ? jumpHeadline(a, m, before) : ride.sport === 3 ? crossHeadline(a, m, before, general) : general() });
+  const work = intervalsOf(ride, a, state.trainings);
+  patchRide(id, { headline: work ? intervalHeadline(work) : ride.sport === 2 ? jumpHeadline(a, m, before) : ride.sport === 3 ? crossHeadline(a, m, before, general) : general() });
 }
 
 export async function loadAnalysis(id: string): Promise<Analysis | null> {
@@ -112,8 +115,8 @@ export function addHorse(name: string): Horse {
 }
 export function renameHorse(id: string, name: string) { set({ horses: state.horses.map((h) => (h.id === id ? { ...h, name: name.trim() } : h)) }); void save(); }
 
-/** Pferd oder Sportart ändern: Der Satz bezieht sich danach auf andere Vergleichsritte. */
-export async function changeRide(id: string, patch: { horse?: string | null; sport?: Sport }) {
+/** Pferd, Sportart oder Boden ändern: Der Satz bezieht sich danach auf andere Vergleichsritte. */
+export async function changeRide(id: string, patch: { horse?: string | null; sport?: Sport; ground?: Ground }) {
   patchRide(id, patch);
   if (state.rides.find((r) => r.id === id)?.state === 'ready') { const a = await loadAnalysis(id); if (a) refreshHeadline(id, a); }
   await save();
@@ -125,6 +128,12 @@ export async function removeRide(id: string) {
   await files.remove(rawName(id));
   await files.remove(analysisName(id));
 }
+
+// ---------- Training ----------
+
+export function savePlan(p: TrainingPlan) { set({ plans: state.plans.some((x) => x.id === p.id) ? state.plans.map((x) => (x.id === p.id ? p : x)) : [...state.plans, p] }); void save(); }
+export function removePlan(id: string) { set({ plans: state.plans.filter((p) => p.id !== id) }); void save(); }
+export function addTraining(t: Training) { set({ trainings: [...state.trainings, t] }); void save(); }
 
 // ---------- Sensor ----------
 
@@ -223,12 +232,15 @@ export async function startLive(fresh = false) {
   clearInterval(ticking);
   ticking = setInterval(() => {
     showLive();
-    if (++ticks % 4 === 0) void s.status().then((status) => { if (sensor === s) setSensor({ status }); }, () => {});
+    if (++ticks % 2 === 0) void s.status().then((status) => { if (sensor === s) setSensor({ status }); }, () => {});
   }, 1000);
   try { await s.setLive(true); } catch (e) { if (!s.closed) setSensor({ error: message(e) }); }
 }
 /** Seite verlassen: Läuft die Aufnahme, zählt es im Hintergrund weiter, sonst darf der Sensor schlafen. */
-export function leaveLive() { watching = false; if (!state.sensor.status?.recording || !sensor) void stopLive(); }
+/** Solange ein Training läuft, zählt es auch ohne offene Live-Seite weiter. */
+let training = false;
+export const holdLive = (on: boolean) => { training = on; };
+export function leaveLive() { if (training) return; watching = false; if (!state.sensor.status?.recording || !sensor) void stopLive(); }
 async function stopLive() { if (!counting) return; endLive(); await sensor?.setLive(false).catch(() => {}); }
 function endLive() { clearInterval(ticking); counting = null; if (state.live) set({ live: null }); }
 
@@ -256,7 +268,7 @@ export async function saveBackup() {
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
     const now = new Date(), p = (n: number) => String(n).padStart(2, '0'), rides = state.rides, target = await shareTarget(`Bascule-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.bascule`);
-    await writeBackup({ horses: state.horses, rides }, files, target.write, (share) => setBackup({ share }), now.getTime());
+    await writeBackup({ horses: state.horses, rides, plans: state.plans, trainings: state.trainings }, files, target.write, (share) => setBackup({ share }), now.getTime());
     if (await target.finish()) {
       localStorage.setItem(SAVED, JSON.stringify({ at: now.getTime(), ids: saveable(rides).filter((r) => !r.removed).map((r) => r.id) } satisfies LastSaved));
       set({ backup: { ...IDLE, note: 'Sicherung erstellt. Sieh nach, ob die Datei dort liegt, wo du sie haben willst.' } });
@@ -278,7 +290,8 @@ export async function restoreBackup(b: Backup, withDeleted: boolean) {
   let good = 0, bad = 0;
   try {
     const { horses, to } = matchHorses(b, state.horses);
-    set({ horses });
+    const own = new Set([...state.plans, ...state.trainings].map((x) => x.id));
+    set({ horses, plans: [...state.plans, ...b.plans.filter((x) => !own.has(x.id))], trainings: [...state.trainings, ...b.trainings.filter((x) => !own.has(x.id)).map((x) => ({ ...x, horse: x.horse ? to.get(x.horse) ?? null : null }))] });
     for (const [i, r] of todo.entries()) {
       const done = await restoreRide(b, r, files);
       if (done) { good++; set({ rides: [...state.rides.filter((x) => x.id !== r.id), { ...done, horse: r.horse ? to.get(r.horse) ?? null : null }] }); await save(); } else bad++;

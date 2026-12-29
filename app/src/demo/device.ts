@@ -18,6 +18,7 @@ export class DemoDevice {
   rides: DemoRide[];
   recording = false;
   private since = 0;
+  private speed: number | null = null;
   private sport: Sport = 1;
   chunks = 0;
   /** Pause nach so vielen Stücken, damit man die Übertragung sieht; 0 = so schnell es geht */
@@ -60,9 +61,11 @@ export class DemoDevice {
     const play = (on: boolean) => {
       clearInterval(live);
       if (!on) return;
-      const r = decode((this.rides.find((x) => x.sport === this.sport) ?? this.rides[0]).pages.map((p) => readPage(p)!)), packets = Math.floor(r.index.length / 48), begun = Date.now();
+      const r = decode((this.rides.find((x) => x.sport === this.sport) ?? this.rides[0]).pages.map((p) => readPage(p)!)), packets = Math.floor(r.index.length / 48), begun = Date.now(), t0 = r.clock[0]?.nowUs ?? 0;
       let sent = 0;
       live = setInterval(() => {
+        const g = r.gnss.findLast((x) => (x.rxUs - t0) / 1e6 <= ((Date.now() - begun) / 1000) % (packets / 10));
+        this.speed = g ? Math.hypot(g.velN, g.velE) : null;
         for (const due = Math.floor((Date.now() - begun) / 100); sent < due; sent++) {
           const at = (sent % packets) * 48, c = new Uint8Array(78), d = new DataView(c.buffer);
           d.setUint32(0, sent * 48, true); c[4] = 8; c[5] = 6;
@@ -74,7 +77,8 @@ export class DemoDevice {
     const handle = (b: Uint8Array) => {
       const [op, tag] = b, d = new DataView(b.buffer), a = (i: number) => d.getUint32(2 + 4 * i, true), find = () => this.rides.find((r) => r.id === a(0) && !(r.flags & FLAG.free));
       if (op === 1) {
-        const s = new Uint8Array(57), v = new DataView(s.buffer);
+        const s = new Uint8Array(59), v = new DataView(s.buffer);
+        v.setUint16(57, this.speed === null ? 0xffff : Math.round(this.speed * 100), true);
         s[0] = 1; s[1] = this.recording ? 2 : 3; s[2] = 82; if (this.recording) v.setUint32(12, (Date.now() - this.since) / 1000, true); v.setUint32(24, 200000, true); v.setUint32(28, 260000, true); s.set([0xde, 0x30, 0, 0, 0, 1], 32);
         s.set(new TextEncoder().encode('Beispiel'), 38);
         reply(op, tag, 0, s);

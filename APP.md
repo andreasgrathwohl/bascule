@@ -120,9 +120,11 @@ Stufe 2 die Volltexte lesen.
 | **Oben auf jedem Ritt** | was auffällt: Wert, üblicher Bereich, was es heißen kann, was man als Nächstes tun kann. Antippen führt zur Stelle; jeder Wert erklärt sich auf Tippen |
 | **Ritt: Dressur** | nach Hand geteilter Verlauf: oben links, unten rechts, Farbe = Gangart. Darunter Gangart × Hand, Takt jedes Tritts, Bewegung, Hinterhand |
 | **Ritt: Springen** | der Parcours als Reihe von Bögen mit den Galoppsprüngen dazwischen; je Sprung Flug über den anderen, Anritt, Landestoß; alle zusammen gegen das Übliche |
-| **Ritt: Gelände** | Spur nach Tempo, Tempo über Höhenprofil, Zieltempo wählbar; Galopp nach Steigung, früh gegen spät; Zeit je Sprung. Ohne Kartenbild, weil dafür der Ort des Stalls ins Netz müsste. Boden eintragen fehlt noch |
+| **Ritt: Gelände** | Spur nach Tempo, Tempo über Höhenprofil, Zieltempo wählbar; Galopp nach Steigung, früh gegen spät; Zeit je Sprung. Ohne Kartenbild, weil dafür der Ort des Stalls ins Netz müsste. Boden mit zwei Tipps eintragen, bei Bedarf je Galoppstrecke |
+| **Intervalle** (im Ritt) | Zeit, Tempo und Galoppsprung je Intervall, letztes gegen erstes |
+| **Training** | Pläne aus Aufwärmen, Intervallen, Pausen und Ausreiten; beim Reiten groß die Gangart und die Restzeit, dazu Stimme und Vibration |
 | **Entwicklung** (auf der Pferdeseite) | ein Wert über zwölf Ritte mit üblichem Bereich; später mit Ereignissen wie Hufschmied und Sattel |
-| **Live** | aus der Ferne lesbar, Farbe = Gangart; Dressur zeigt die Zeit je Hand, Springen die Sprünge, Gelände die Zeit je Gangart; Tempo fehlt, weil das Livebild kein GPS enthält |
+| **Live** | aus der Ferne lesbar, Farbe = Gangart; Dressur zeigt die Zeit je Hand, Springen die Sprünge, Gelände die Zeit je Gangart und das Tempo |
 | **Vergleich (Tablet)** | zwei Sprünge oder Ritte übereinander, Video daneben |
 | **Sensor** | koppeln am Kabel, Akku, Speicher, Messstelle |
 
@@ -141,6 +143,25 @@ durch alle Seiten. Graublau Schritt, Blau Trab, Nachtblau Galopp; Orange
 gehört allein den Sprüngen und Auffälligkeiten, Fokus und Links sind blau, Löschen ist rot. Kontrast für
 draußen: Flächen in Diagrammen mindestens 3:1 gegen den Grund. Ein dunkles Aussehen gibt es noch nicht. Eine Schrift (Archivo), große
 Zahlen, 44 px Tippfläche, keine Punktzahl und keine Ampel für „gut geritten“.
+
+### Training
+
+Der Trainer rechnet nur mit der Uhr, der Sensor ist Zugabe: Ohne ihn sagt die Stimme die Zeiten an,
+mit ihm auch, wenn Gangart oder Tempo nicht zum Plan passen. Hinweise kommen erst nach einigen
+Sekunden und höchstens alle 40 Sekunden, sonst redet das Handy dauernd (`RULES` in `coach.ts`).
+
+Die Vorlagen sind Ausgangspunkte, keine Vorgaben für ein bestimmtes Pferd. Zahlen dafür: Tempo
+350 bis 400 m/min und Schrittpausen von 3 bis 4 Minuten nach
+[US Eventing](https://useventing.com/news-media/news/conditioning-the-event-horse-at-the-novice-and-training-levels)
+und [IFCE](https://equipedia.ifce.fr/en/equipedia-the-universe-of-the-horse-ifce/riding/olympic-disciplines/training-and-training-schedules/directory-of-cantering-/-galloping-sessions),
+zwei bis vier Galopps nach [Burger, Bern 2019](https://alumni.bfh.ch/dam/jcr:7dc00f6f-7387-4071-9e88-38b1406834a0/burger-vielseitig-trainiert-brennpunkt-pferd-2019.pdf),
+3 Minuten Trab mit 1 Minute Schritt nach [ehorses](https://www.ehorses.de/magazin/wp-content/uploads/Whitepaper-ehorses-Trainingsplan.pdf).
+Nach zwei ganz geschafften Trainings schlägt die App einen Schritt mehr vor, immer nur eine Sache
+und höchstens ein Viertel. Diese Steigerung ist unsere eigene Annahme. Ob das Pferd so weit ist,
+entscheiden Reiter, Trainer und Tierarzt: Einen Puls misst der Sensor nicht.
+
+Bei gesperrtem Bildschirm hält das Betriebssystem die App an. Deshalb bleibt der Bildschirm an und
+die Tasten lassen sich sperren; wird doch gesperrt, kommen die Wechsel als Mitteilungen.
 
 ## 5. Vom Sensor zum Satz
 

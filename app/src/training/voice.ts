@@ -1,0 +1,53 @@
+// Stimme und Vibration. Am Handy über das Betriebssystem, im Browser über dessen Sprachausgabe.
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
+import { Capacitor } from '@capacitor/core';
+import { Haptics } from '@capacitor/haptics';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import type { Cue } from './coach.ts';
+
+export type Talk = 'all' | 'changes' | 'off';
+const TALK = 'bascule.ansagen', BUZZ = 'bascule.vibration', native = () => Capacitor.isNativePlatform();
+export const talk = () => (localStorage.getItem(TALK) ?? 'all') as Talk, setTalk = (t: Talk) => localStorage.setItem(TALK, t);
+export const buzzes = () => localStorage.getItem(BUZZ) !== 'aus', setBuzzes = (on: boolean) => localStorage.setItem(BUZZ, on ? 'an' : 'aus');
+
+/** Längen in ms, abwechselnd Vibration und Pause. Jede Art ist ohne Hinsehen zu unterscheiden. */
+const PATTERN: Record<Cue['kind'], number[]> = { change: [600, 200, 600], soon: [150], nudge: [150, 120, 150, 120, 150], done: [900] };
+
+export function buzz(kind: Cue['kind']) {
+  if (!buzzes()) return;
+  if (!native()) { navigator.vibrate?.(PATTERN[kind]); return; }
+  let at = 0;
+  PATTERN[kind].forEach((ms, i) => { if (i % 2 === 0) setTimeout(() => void Haptics.vibrate({ duration: ms }).catch(() => {}), at); at += ms; });
+}
+
+/** Meldet, ob gesprochen wurde: Ohne deutsche Stimme soll der Mensch das vor dem Ritt erfahren. */
+export async function speak(text: string): Promise<boolean> {
+  try {
+    if (native()) { await TextToSpeech.stop().catch(() => {}); await TextToSpeech.speak({ text, lang: 'de-DE', rate: 1, category: 'playback' }); return true; }
+    if (!('speechSynthesis' in window)) return false;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'de-DE';
+    speechSynthesis.speak(u);
+    return true;
+  } catch { return false; }
+}
+
+export function give(cues: Cue[]) {
+  const c = cues.at(-1);
+  if (!c) return;
+  buzz(c.kind);
+  const t = talk();
+  if (t === 'all' || (t === 'changes' && (c.kind === 'change' || c.kind === 'done'))) void speak(c.text);
+}
+
+// Bei gesperrtem Bildschirm hält das Betriebssystem die App an. Die Wechsel kommen dann als
+// Mitteilungen mit Ton; eine Apple Watch zeigt sie von selbst am Handgelenk.
+const FIRST = 7000, MOST = 40;
+export async function askNotifications() { if (native()) await LocalNotifications.requestPermissions().catch(() => {}); }
+export async function planNotifications(list: { at: number; text: string }[]) {
+  if (!native()) return;
+  await LocalNotifications.cancel({ notifications: Array.from({ length: MOST }, (_, i) => ({ id: FIRST + i })) }).catch(() => {});
+  const soon = list.filter((x) => x.at > Date.now() + 1000).slice(0, MOST);
+  if (soon.length) await LocalNotifications.schedule({ notifications: soon.map((x, i) => ({ id: FIRST + i, title: 'Training', body: x.text, schedule: { at: new Date(x.at), allowWhileIdle: true } })) }).catch(() => {});
+}

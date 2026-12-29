@@ -23,6 +23,7 @@ void ble_live_sample(uint32_t i, const bsc_imu_sample_t *s) { (void)i; (void)s; 
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 
 static const char *TAG = "funk";
@@ -45,6 +46,7 @@ typedef struct __attribute__((packed)) {
     uint8_t device_id[6];
     char firmware[18];
     uint8_t faults; // FAULT_…
+    uint16_t speed_cms; // Tempo über Grund vom GPS, 0xffff = unbekannt
 } status_msg_t;
 
 typedef struct __attribute__((packed)) {
@@ -131,13 +133,23 @@ static void reply(const request_t *r, uint8_t result, const void *p, size_t n)
 
 static uint32_t arg32(const request_t *r, int i) { uint32_t v; memcpy(&v, r->arg + 4 * i, 4); return v; }
 
+// Nur ein frischer, brauchbarer Punkt zählt: dieselbe Grenze wie in der Auswertung.
+static uint16_t speed_cms(const bsc_gnss_t *g)
+{
+    if (g->fix < 3 || g->s_acc_mms >= 1000 || esp_timer_get_time() - (int64_t)g->rx_us > 2000000)
+        return 0xffff;
+    const float v = hypotf(g->vel_n_mms, g->vel_e_mms) / 10;
+    return v < 6000 ? (uint16_t)v : 0xffff;
+}
+
 static void send_status(const request_t *r)
 {
     recorder_status_t s;
     recorder_status(&s);
     status_msg_t m = {.protocol = 1, .state = s.state, .role = recorder_role(), .battery_mv = power_battery_mv(),
                       .gnss_fix = s.gnss.fix, .satellites = s.gnss.satellites, .session_id = s.state == BSC_RECORDING ? s.session_id : 0,
-                      .seconds = s.seconds, .samples_lost = s.samples_lost, .pages_dropped = s.pages_dropped, .faults = faults()};
+                      .seconds = s.seconds, .samples_lost = s.samples_lost, .pages_dropped = s.pages_dropped, .faults = faults(),
+                      .speed_cms = speed_cms(&s.gnss)};
     m.battery_percent = power_battery_percent(m.battery_mv);
     storage_lock();
     m.pages_free = bsc_store_writable(&g_store);

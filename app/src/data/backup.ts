@@ -5,20 +5,21 @@ import type { Analysis } from 'bascule-auswertung';
 import { crc32 } from 'bascule-auswertung/recording';
 import { goodPages } from '../sensor/transfer.ts';
 import type { Files } from './files.ts';
-import type { Horse, Library, Metrics, Ride } from './types.ts';
+import { LIMITS, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
+import type { Going, Ground, Horse, Library, Metrics, Ride } from './types.ts';
 
 const START = 'BASCULE1', END = 'BASCEND1', FOOT = 16, PIECE = 1 << 20;
 export const rawName = (id: string) => `${id}.bsc`, analysisName = (id: string) => `${id}.auswertung.json`;
 
 interface Entry { ride: string; kind: 'raw' | 'analysis'; at: number; size: number; crc: number }
-export interface Backup { made: number; horses: Horse[]; rides: Ride[]; entries: Entry[]; blob: Blob }
+export interface Backup { made: number; horses: Horse[]; rides: Ride[]; plans: TrainingPlan[]; trainings: Training[]; entries: Entry[]; blob: Blob }
 export type Sink = (piece: Uint8Array) => Promise<void>;
 
 const text = (s: string) => new TextEncoder().encode(s);
 /** Was in eine Sicherung gehört: alles, was ganz auf dem Gerät ist. Gelöschte bleiben als Merker. */
 export const saveable = (rides: Ride[]) => rides.filter((r) => r.state !== 'loading');
 
-export async function writeBackup(lib: Pick<Library, 'horses' | 'rides'>, files: Files, sink: Sink, progress: (share: number) => void, now = Date.now()): Promise<void> {
+export async function writeBackup(lib: Omit<Library, 'format'>, files: Files, sink: Sink, progress: (share: number) => void, now = Date.now()): Promise<void> {
   const rides = saveable(lib.rides), entries: Entry[] = [], total = rides.reduce((s, r) => s + (r.removed ? 0 : r.pages), 0) || 1;
   let at = 0, pages = 0;
   const write = async (b: Uint8Array) => { for (let o = 0; o < b.length; o += PIECE) await sink(b.subarray(o, o + PIECE)); at += b.length; };
@@ -34,7 +35,7 @@ export async function writeBackup(lib: Pick<Library, 'horses' | 'rides'>, files:
     pages += r.pages;
     progress(pages / total);
   }
-  const index = text(JSON.stringify({ format: 1, made: now, horses: lib.horses, rides, entries })), foot = new Uint8Array(FOOT), d = new DataView(foot.buffer);
+  const index = text(JSON.stringify({ format: 1, made: now, horses: lib.horses, rides, plans: lib.plans ?? [], trainings: lib.trainings ?? [], entries })), foot = new Uint8Array(FOOT), d = new DataView(foot.buffer);
   await write(index);
   d.setUint32(0, index.length, true); d.setUint32(4, crc32(index), true); foot.set(text(END), 8);
   await write(foot);
@@ -56,7 +57,24 @@ function cleanRide(r: Partial<Ride>): Ride[] {
   if (!isId(r?.id) || !isCount(r.number) || !isCount(r.pages) || !num(r.start) || !num(r.seconds) || ![0, 1, 2, 3].includes(r.sport as number)) return [];
   const pattern = Array.isArray(r.pattern) && r.pattern.every((p) => Array.isArray(p) && [0, 1, 2, 3].includes(p[0]) && num(p[1])) ? r.pattern.map((p): [number, number] => [p[0], p[1]]) : undefined;
   const metrics: Metrics | undefined = r.metrics && typeof r.metrics === 'object' ? Object.fromEntries(Object.entries(r.metrics).filter(([, v]) => num(v))) : undefined;
-  return [{ id: r.id, number: r.number, pages: r.pages, start: r.start!, seconds: r.seconds!, sport: r.sport!, horse: isId(r.horse) ? r.horse : null, state: r.state === 'ready' && metrics ? 'ready' : 'raw', ...(r.example ? { example: true } : {}), ...(r.removed ? { removed: true } : {}), ...(isCount(r.version) ? { version: r.version } : {}), ...(metrics ? { metrics } : {}), ...(pattern ? { pattern } : {}), ...(typeof r.headline === 'string' ? { headline: r.headline.slice(0, 200) } : {}) }];
+  return [{ id: r.id, number: r.number, pages: r.pages, start: r.start!, seconds: r.seconds!, sport: r.sport!, horse: isId(r.horse) ? r.horse : null, state: r.state === 'ready' && metrics ? 'ready' : 'raw', ...(r.example ? { example: true } : {}), ...(r.removed ? { removed: true } : {}), ...(isCount(r.version) ? { version: r.version } : {}), ...(metrics ? { metrics } : {}), ...(pattern ? { pattern } : {}), ...(typeof r.headline === 'string' ? { headline: r.headline.slice(0, 200) } : {}), ...cleanGround(r.ground) }];
+}
+const GOING = ['firm', 'good', 'soft'];
+function cleanGround(g?: Ground): { ground?: Ground } {
+  if (!g || typeof g !== 'object') return {};
+  const at = Object.fromEntries(Object.entries(g.at ?? {}).filter(([k, v]) => /^\d+$/.test(k) && GOING.includes(v))) as Record<number, Going>;
+  return { ground: { ...(['grass', 'sand', 'path'].includes(g.surface!) ? { surface: g.surface } : {}), ...(GOING.includes(g.going!) ? { going: g.going } : {}), ...(Object.keys(at).length ? { at } : {}) } };
+}
+function cleanPlan(p: TrainingPlan): TrainingPlan[] {
+  const within = (v: unknown, [lo, hi]: readonly number[]) => num(v) && (v as number) >= lo && (v as number) <= hi;
+  if (!isId(p?.id) || typeof p.name !== 'string' || !p.work || !p.rest || !['trot', 'canter'].includes(p.work.gait) || !['walk', 'trot'].includes(p.rest.gait)) return [];
+  if (!within(p.repeats, LIMITS.repeats) || !within(p.work.seconds, LIMITS.work) || !within(p.rest.seconds, LIMITS.rest) || !(p.work.pace === null || within(p.work.pace, LIMITS.pace)) || !within(p.warmWalk, LIMITS.warmWalk) || !within(p.warmTrot, LIMITS.warmTrot) || !within(p.cool, LIMITS.cool)) return [];
+  return [{ id: p.id, name: p.name.slice(0, 40), repeats: p.repeats, warmWalk: p.warmWalk, warmTrot: p.warmTrot, cool: p.cool, work: { gait: p.work.gait, seconds: p.work.seconds, pace: p.work.pace }, rest: { gait: p.rest.gait, seconds: p.rest.seconds } }];
+}
+function cleanTraining(t: Training): Training[] {
+  const [plan] = cleanPlan(t?.plan), ok = (d: Training['phases'][number]) => ['warm', 'work', 'rest', 'cool'].includes(d?.kind) && ['walk', 'trot', 'canter'].includes(d.gait) && [d.seconds, d.from, d.to, d.round, d.rounds].every(num) && [d.inGait, d.speed, d.pace].every((x) => x === null || num(x));
+  if (!plan || !isId(t.id) || !num(t.start) || !Array.isArray(t.phases) || !t.phases.every(ok)) return [];
+  return [{ id: t.id, plan, horse: isId(t.horse) ? t.horse : null, start: t.start, finished: !!t.finished, phases: t.phases.map(({ kind, gait, seconds, pace, round, rounds, from, to, inGait, speed }) => ({ kind, gait, seconds, pace, round, rounds, from, to, inGait, speed })) }];
 }
 
 export async function readBackup(blob: Blob): Promise<Backup> {
@@ -67,11 +85,11 @@ export async function readBackup(blob: Blob): Promise<Backup> {
   if (size > end - START.length) throw new Error(BROKEN);
   const index = await bytes(blob.slice(end - size, end));
   if (crc32(index) !== d.getUint32(4, true)) throw new Error(BROKEN);
-  const j = JSON.parse(new TextDecoder().decode(index)) as { format: number; made: number; horses: Horse[]; rides: Ride[]; entries: Entry[] };
+  const j = JSON.parse(new TextDecoder().decode(index)) as { format: number; made: number; horses: Horse[]; rides: Ride[]; plans?: TrainingPlan[]; trainings?: Training[]; entries: Entry[] };
   if (j.format !== 1) throw new Error('Diese Sicherung stammt von einer neueren App. Aktualisiere zuerst die App auf diesem Gerät.');
   if (![j.horses, j.rides, j.entries].every(Array.isArray)) throw new Error(BROKEN);
   const entries = j.entries.filter((e) => isId(e?.ride) && (e.kind === 'raw' || e.kind === 'analysis') && isCount(e.at) && isCount(e.size) && isCount(e.crc) && e.at + e.size <= end - size);
-  return { made: num(j.made) ? j.made : 0, horses: j.horses.flatMap(cleanHorse), rides: j.rides.flatMap(cleanRide), entries, blob };
+  return { made: num(j.made) ? j.made : 0, horses: j.horses.flatMap(cleanHorse), rides: j.rides.flatMap(cleanRide), plans: (j.plans ?? []).flatMap(cleanPlan), trainings: (j.trainings ?? []).flatMap(cleanTraining), entries, blob };
 }
 
 export interface Plan { add: Ride[]; known: number; /** Hier gelöscht, in der Sicherung noch da */ deleted: Ride[] }

@@ -3,6 +3,7 @@ import { useState, type PointerEvent } from 'react';
 import { against, CROSS_METRICS, crossFindings, crossRange, km, pace, percent, perMin, showCross, TARGET, TIRING, type CrossMetric } from '../analysis/cross.ts';
 import { COMPARE, GAIT_NAME, german, usual } from '../analysis/insight.ts';
 import type { Ride } from '../data/types.ts';
+import { byGround, GOING, sameGround } from '../analysis/ground.ts';
 import { Chart } from './chart.tsx';
 import { clock, Icon } from './parts.tsx';
 import { UsualRow } from './UsualRow.tsx';
@@ -113,15 +114,17 @@ function Rows({ keys, ride, before }: { keys: string[]; ride: Ride; before: Ride
 const WAY = { up: 'bergauf', flat: 'eben', down: 'bergab' };
 export function Canter({ a, c, ride, before }: { a: Analysis; c: CourseData; ride: Ride; before: Ride[] }) {
   const t = c.tiring, left = COMPARE.least - before.length, slopes = (['up', 'flat', 'down'] as const).filter((w) => c.slopes[w]), long = Math.max(1, ...slopes.map((w) => c.slopes[w]!.stride)), lead = (v: string) => a.leads.filter((l) => l.value === v).reduce((s, l) => s + l.to - l.from, 0);
+  const grounds = byGround(a, ride.ground);
   return <section className="section"><h2>Galopp</h2>
     <Rows keys={['pace', 'stride']} ride={ride} before={before} />
     <h3 style={{ marginTop: 20 }}>Nach Steigung</h3>
     {slopes.length ? <><table className="slopes"><thead><tr><th /><th>Länge je Sprung</th><th>je min</th><th>m/min</th></tr></thead><tbody>{slopes.map((w) => { const s = c.slopes[w]!; return <tr key={w}><th scope="row">{WAY[w]}</th><td><span className="len"><i style={{ width: `${(s.stride / long) * 100}%` }} /><b>{german(s.stride, 2)} m</b></span></td><td>{german(s.perMinute, 0)}</td><td>{german(perMin(s.speed), 0)}</td></tr>; })}</tbody></table>
       <p className="small muted" style={{ marginTop: 6 }}>Bergauf und bergab ab 3 %, geschätzt aus GPS und Bewegung.</p></> : <p className="muted">Zu wenig Galopp für einen Vergleich.</p>}
+    {grounds.length > 0 && <><h3 style={{ marginTop: 20 }}>Nach Boden</h3><table className="slopes"><thead><tr><th /><th>Länge je Sprung</th><th>je min</th><th>m/min</th></tr></thead><tbody>{grounds.map((r) => <tr key={r.going}><th scope="row">{GOING[r.going]}</th><td><b>{german(r.stride, 2)} m</b></td><td>{german(r.perMinute, 0)}</td><td>{german(perMin(r.speed), 0)}</td></tr>)}</tbody></table></>}
     <h3 style={{ marginTop: 20 }}>Früh gegen spät</h3>
     <p>{!t ? 'Nicht vergleichbar: Am Anfang und am Ende gab es zu wenig Galopp mit gleichem Tempo und gleicher Steigung.' : Math.abs(t.change) < TIRING ? 'Zum Ende sind die Galoppsprünge so lang wie am Anfang.' : `Zum Ende sind die Galoppsprünge ${percent(t.change)} ${t.change < 0 ? 'kürzer' : 'länger'}.`}{t && <span className="muted"> Verglichen nur bei gleichem Tempo und gleicher Steigung.</span>}</p>
     {a.leads.length > 0 && <p style={{ marginTop: 10 }}>Linksgalopp {clock(lead('left'))}, Rechtsgalopp {clock(lead('right'))} min.</p>}
-    <p className="small muted" style={{ marginTop: 10 }}>{ride.horse && left > 0 ? `Noch ${left} ${left === 1 ? 'Geländeritt' : 'Geländeritte'} bis zum Vergleich mit dem Üblichen. ` : ''}Noch an keinem echten Pferd geprüft.</p>
+    <p className="small muted" style={{ marginTop: 10 }}>{ride.horse && left > 0 ? `Noch ${left} ${left === 1 ? 'Geländeritt' : 'Geländeritte'} bis zum Vergleich mit dem Üblichen. ` : sameGround(ride, before) ? 'Verglichen nur mit Ritten auf gleichem Boden. ' : ''}Noch an keinem echten Pferd geprüft.</p>
   </section>;
 }
 

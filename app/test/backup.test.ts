@@ -3,6 +3,7 @@ import { expect, test } from 'vitest';
 import { matchHorses, plan, rawName, readBackup, restoreRide, writeBackup } from '../src/data/backup.ts';
 import { MemoryFiles } from '../src/data/files.ts';
 import type { Ride } from '../src/data/types.ts';
+import { TEMPLATES, type Training } from '../src/training/plan.ts';
 import { encode } from '../src/demo/encode.ts';
 
 const PAGES = encode(horse([{ gait: 'trot', s: 8, hand: 'left' }]), 3, 1, 1_798_000_000), RAW = new Uint8Array(PAGES.flatMap((p) => [...p]));
@@ -52,4 +53,15 @@ test('Kennungen, die als Dateiname gefährlich wären, fallen weg', async () => 
   const b = await readBackup(await made([ride('../bibliothek'), ride('a-1')]));
   expect(b.rides.map((r) => r.id)).toEqual(['a-1']);
   expect(b.entries.every((e) => e.ride === 'a-1')).toBe(true);
+});
+
+test('Boden, Pläne und Trainings kommen mit, Unfug darin nicht', async () => {
+  const good = TEMPLATES[2], t: Training = { id: 't-1', plan: good, horse: 'h1', start: 5, finished: true, phases: [{ kind: 'work', gait: 'canter', seconds: 240, pace: 400, round: 1, rounds: 3, from: 0, to: 240, inGait: 230, speed: 6.6 }] };
+  const files = new MemoryFiles(), parts: Uint8Array[] = [];
+  await files.append(rawName('a-1'), RAW); await files.writeText('a-1.auswertung.json', '{"duration":8}');
+  await writeBackup({ horses: [{ id: 'h1', name: 'Luna' }], rides: [ride('a-1', { ground: { surface: 'grass', going: 'soft', at: { 60: 'firm', 90: 'lava' as never } } })], plans: [good, { ...good, id: 'zu-viel', repeats: 9999 }], trainings: [t, { ...t, id: 't-2', phases: [{ ...t.phases[0], to: 'x' as never }] }] }, files, async (p) => { parts.push(p.slice()); }, () => {});
+  const b = await readBackup(new Blob(parts as BlobPart[]));
+  expect(b.rides[0].ground).toEqual({ surface: 'grass', going: 'soft', at: { 60: 'firm' } });
+  expect(b.plans).toEqual([good]);
+  expect(b.trainings).toEqual([t]);
 });

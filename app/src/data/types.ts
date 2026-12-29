@@ -1,10 +1,16 @@
 import type { LeadReference } from 'bascule-auswertung';
+import type { Plan, Training } from '../training/plan.ts';
 import type { Sport } from '../sensor/protocol.ts';
 
 export interface Horse { id: string; name: string; leadReference?: LeadReference }
 
 /** Kennzahlen eines Ritts, klein genug für den Vergleich über viele Ritte */
 export type Metrics = Record<string, number>;
+
+export type Going = 'firm' | 'good' | 'soft';
+export type Surface = 'grass' | 'sand' | 'path';
+/** Trägt man ein, der Sensor misst ihn nicht. at: Galoppstrecke (Beginn in Sekunden) mit anderem Boden als der Ritt. */
+export interface Ground { surface?: Surface; going?: Going; at?: Record<number, Going> }
 
 export interface Ride {
   /** Kennung des Sensors und Rittnummer: derselbe Ritt kommt nie doppelt */
@@ -24,8 +30,9 @@ export interface Ride {
   headline?: string;
   /** Fürs Muster in der Liste: Gangart (0 bis 3) und Stärke je Abschnitt */
   pattern?: [number, number][];
+  ground?: Ground;
   /** Gelöscht, aber gemerkt: Der Sensor bietet ihn sonst wieder an */
   removed?: boolean;
 }
 
-export interface Library { format: 1; horses: Horse[]; rides: Ride[] }
+export interface Library { format: 1; horses: Horse[]; rides: Ride[]; plans?: Plan[]; trainings?: Training[] }

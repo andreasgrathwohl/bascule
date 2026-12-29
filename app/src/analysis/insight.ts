@@ -57,8 +57,15 @@ export function toMetrics(a: Analysis): Metrics {
 export const COMPARE = { rides: 12, least: 6 };
 export interface Usual { low: number; high: number; n: number }
 
-/** Frühere Ritte desselben Pferds, die vergleichbar sind, neueste zuerst */
-export const comparable = (ride: Ride, all: Ride[]): Ride[] =>
+/**
+ * Frühere Ritte desselben Pferds, die vergleichbar sind, neueste zuerst. Ist der Boden
+ * eingetragen und gibt es genug Ritte auf gleichem, zählen nur diese.
+ */
+export function comparable(ride: Ride, all: Ride[]): Ride[] {
+  const own = earlier(ride, all), going = ride.ground?.going, same = going ? own.filter((r) => r.ground?.going === going) : [];
+  return same.length >= COMPARE.least ? same : own;
+}
+const earlier = (ride: Ride, all: Ride[]): Ride[] =>
   all.filter((r) => r.id !== ride.id && !r.removed && r.state === 'ready' && ride.horse !== null && r.horse === ride.horse && r.sport === ride.sport && r.version === ride.version && r.start > 0 && r.start < ride.start)
     .sort((a, b) => b.start - a.start);
 

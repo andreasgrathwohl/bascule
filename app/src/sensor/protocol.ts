@@ -26,6 +26,8 @@ export interface Status {
   firmware: string;
   /** Gestörte Bauteile, siehe FAULT */
   faults: number;
+  /** m/s vom GPS des Sensors, null = unbekannt oder ältere Firmware */
+  speed: number | null;
 }
 export const FAULT = { storage: 1, motion: 2, radio: 4 };
 
@@ -146,7 +148,7 @@ export class Sensor {
     return {
       recording: b[1] === RECORDING, batteryPercent: b[2], gpsFix: b[6], satellites: b[7], seconds: u(12), pagesFree: u(24), pagesTotal: u(28),
       deviceId: [...b.subarray(32, 38)].map((x) => x.toString(16).padStart(2, '0')).join(''),
-      firmware: new TextDecoder().decode(b.subarray(38, 56)).replace(/\0.*$/s, ''), faults: b[56] ?? 0,
+      firmware: new TextDecoder().decode(b.subarray(38, 56)).replace(/\0.*$/s, ''), faults: b[56] ?? 0, speed: b.length >= 59 && d.getUint16(57, true) !== 0xffff ? d.getUint16(57, true) / 100 : null,
     };
   }
 

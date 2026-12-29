@@ -4,13 +4,15 @@ import { changeRide, loadAnalysis, removeRide, retry, type State } from '../data
 import type { Ride } from '../data/types.ts';
 import type { Sport } from '../sensor/protocol.ts';
 import { said, SPORT } from './HorsesPage.tsx';
+import { groundText } from '../analysis/ground.ts';
+import { GroundSheet } from './GroundSheet.tsx';
 import { Back, day, Segments, Sheet, time } from './parts.tsx';
 import { Report } from './Report.tsx';
 import { go, swap } from './route.ts';
 
 export function RidePage({ s, id, part }: { s: State; id: string; part: string }) {
   const ride = s.rides.find((r) => r.id === id && !r.removed), horse = s.horses.find((h) => h.id === ride?.horse);
-  const [a, setA] = useState<Analysis | null>(null), [menu, setMenu] = useState(false), [missing, setMissing] = useState(false);
+  const [a, setA] = useState<Analysis | null>(null), [menu, setMenu] = useState(false), [missing, setMissing] = useState(false), [ground, setGround] = useState(false);
   const ready = ride?.state === 'ready', version = ride?.version;
   useEffect(() => { if (ready) void loadAnalysis(id).then((v) => { setA(v); setMissing(!v); }, () => setMissing(true)); }, [id, ready, version]);
   if (!ride) return <main><div className="top"><Back to="#/">Pferde</Back></div><h1 className="section">Diesen Ritt gibt es nicht mehr.</h1></main>;
@@ -22,11 +24,12 @@ export function RidePage({ s, id, part }: { s: State; id: string; part: string }
         {ride.example && <span className="tag beside">Beispiel, kein echter Ritt</span>}
         <button type="button" className="link" onClick={() => setMenu(true)}>Ändern</button></div>
       <h1 className="pad">{said(ride, s.busy)}</h1>
-      {ride.example && <p className="pad below"><span className="tag">Beispiel, kein echter Ritt</span></p>}
+      {ready && <div className="pad row mid"><button type="button" className="link start" onClick={() => setGround(true)}>{groundText(ride.ground) ? `Boden: ${groundText(ride.ground)}` : 'Boden eintragen'}</button>{ride.example && <span className="tag below">Beispiel</span>}</div>}
     </header>
     {!horse && <div className="notice" style={{ margin: '0 20px 20px' }}><p>Noch keinem Pferd zugeordnet, deshalb ohne Vergleich.</p><button type="button" className="link" onClick={() => setMenu(true)}>Pferd wählen</button></div>}
     {(ride.state === 'failed' || missing) && <div className="pad stack narrow"><p>{lost ? 'Ohne Aufzeichnung lässt sich nichts auswerten. Liegt der Ritt noch auf dem Sensor, lösche ihn hier nicht, sondern hol ihn dort noch einmal.' : 'Die Aufzeichnung liegt noch auf diesem Gerät, es ist nichts verloren.'}</p><button type="button" className="button" onClick={() => { setMissing(false); void retry(id); }}>Noch einmal auswerten</button></div>}
-    {ready && a && <Report key={ride.sport} a={a} ride={ride} all={s.rides} part={part} />}
+    {ready && a && <Report key={ride.sport} a={a} ride={ride} all={s.rides} part={part} trainings={s.trainings} />}
+    {ground && <GroundSheet ride={ride} a={a} onClose={() => setGround(false)} />}
     {menu && <EditSheet ride={ride} s={s} onClose={() => setMenu(false)} />}
   </main>;
 }

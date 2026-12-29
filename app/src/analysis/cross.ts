@@ -24,6 +24,7 @@ export const CROSS_METRICS: CrossMetric[] = [
 /** Werte für die Entwicklung, die kein Befund sind: Sie hängen allein an der Runde. */
 export const CROSS_TOTALS: MetricInfo[] = [
   { key: 'distance', label: 'Strecke', unit: 'km', digits: 1, scale: 0.001, higher: 'weiter', lower: 'kürzer', above: '', below: '', certainty: 'gemessen', source: 'gps', what: '', affects: '', ifHigher: '', ifLower: '' },
+  { key: 'canter', label: 'Galopp gesamt', unit: 'min', digits: 1, scale: 1, higher: 'mehr', lower: 'weniger', above: '', below: '', certainty: 'gemessen', what: '', affects: '', ifHigher: '', ifLower: '' },
   { key: 'climb', label: 'Höhenmeter', unit: 'm', digits: 0, scale: 1, higher: 'mehr', lower: 'weniger', above: '', below: '', certainty: 'geschätzt', source: 'gps', what: '', affects: '', ifHigher: '', ifLower: '' },
 ];
 export const showCross = (i: MetricInfo, v: number) => show(i, v);
@@ -33,6 +34,7 @@ const known = (c: Course) => c.jumps.map((j) => j.lost).filter((x): x is number 
 export function crossMetrics(a: Analysis): Metrics {
   const c = a.course, out: Metrics = {};
   if (!c) return out;
+  out['cross.canter'] = Math.round((a.table.canter.left + a.table.canter.right + a.table.canter.straight) / 6) / 10;
   out['cross.distance'] = c.distance; out['cross.climb'] = c.up;
   if (c.canterSpeed !== null) out['cross.pace'] = perMin(c.canterSpeed);
   if (c.slopes.flat) out['cross.stride'] = c.slopes.flat.stride;

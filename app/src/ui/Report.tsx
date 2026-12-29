@@ -3,6 +3,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { crossFindings, crossRange, percent, showCross, tired } from '../analysis/cross.ts';
 import { comparable, findings, GAIT_NAME, GAITS, handSums, show, showRange, type Moving } from '../analysis/insight.ts';
 import { jumpFindings, jumpRange, showJump } from '../analysis/jumps.ts';
+import { intervalsOf } from '../analysis/intervals.ts';
+import type { Training } from '../training/plan.ts';
+import { Intervals } from './IntervalReport.tsx';
 import type { Ride } from '../data/types.ts';
 import { Canter, Course, CrossJumps, Pace } from './CrossReport.tsx';
 import { Jumps, JumpValues } from './JumpReport.tsx';
@@ -17,7 +20,7 @@ interface Part { id: string; label: string; view: ReactNode }
  * Ein Ritt in kurzen Teilen. Auf dem Handy steht einer da, auf dem Tablet
  * stehen die zusammengehörigen zwei nebeneinander.
  */
-export function Report({ a, ride, all, part }: { a: Analysis; ride: Ride; all: Ride[]; part: string }) {
+export function Report({ a, ride, all, part, trainings }: { a: Analysis; ride: Ride; all: Ride[]; part: string; trainings: Training[] }) {
   const present = GAITS.filter((g) => a.rhythm[g]), before = useMemo(() => comparable(ride, all), [ride, all]), course = ride.sport === 3 ? a.course : null;
   const found = useMemo(() => findings(ride.metrics ?? {}, before), [ride, before]);
   const [gait, setGait] = useState<Moving>(() => found[0]?.gait ?? (ride.sport !== 1 && present.includes('canter') ? 'canter' : present.includes('trot') ? 'trot' : present[0] ?? 'trot'));
@@ -34,9 +37,12 @@ export function Report({ a, ride, all, part }: { a: Analysis; ride: Ride; all: R
   const noted = <Noted a={a} ride={ride} before={before} found={found} open={(g, id) => { if (g) setGait(g); open(id); }} />;
   const timeline = <Timeline a={a} at={at} setAt={setAt} pulse={pulse} />, choose = <div className="pad gait"><Segments label="Gangart" options={present.map((g) => [g, GAIT_NAME[g]])} value={gait} onPick={setGait} /></div>;
   const p = (id: string, label: string, view: ReactNode): Part => ({ id, label, view });
+  const work = useMemo(() => intervalsOf(ride, a, trainings), [a, ride, trainings]), steps = work && p('intervalle', 'Intervalle', <Intervals d={work} show={showAt} />);
   const groups: Part[][] = [];
-  if (course) groups.push([p('strecke', 'Strecke', <Course a={a} c={course} at={at} setAt={setAt} pulse={pulse} />), p('tempo', 'Tempo', <Pace a={a} c={course} show={showAt} />)],
-    [p('galopp', 'Galopp', <Canter a={a} c={course} ride={ride} before={before} />), ...(a.jumps.length ? [p('spruenge', 'Sprünge', <CrossJumps a={a} c={course} ride={ride} before={before} show={showAt} />)] : [])]);
+  const jumps = course && p('spruenge', 'Sprünge', <CrossJumps a={a} c={course} ride={ride} before={before} show={showAt} />);
+  if (course && jumps) groups.push([p('strecke', 'Strecke', <Course a={a} c={course} at={at} setAt={setAt} pulse={pulse} />), p('tempo', 'Tempo', <Pace a={a} c={course} show={showAt} />)],
+    [...(steps ? [steps] : []), p('galopp', 'Galopp', <Canter a={a} c={course} ride={ride} before={before} />), ...(a.jumps.length && !steps ? [jumps] : [])], ...(a.jumps.length && steps ? [[jumps]] : []));
+  else if (steps) groups.push([steps]);
   if (ride.sport === 2) groups.push([p('spruenge', 'Sprünge', <Jumps a={a} at={at} setAt={setAt} />), ...(a.jumps.length ? [p('werte', 'Werte', <JumpValues a={a} ride={ride} before={before} />)] : [])]);
   if (!course) groups.push([p('verlauf', 'Verlauf', <>{ride.sport === 3 && <p className="pad small muted" style={{ marginBottom: 14 }}>Ohne GPS-Empfang gibt es keine Strecke, kein Tempo und keine Höhenmeter. Alles andere siehst du hier.</p>}{timeline}</>), p('hand', 'Hand', <Hands a={a} />)]);
   if (present.length) groups.push([p('takt', 'Takt', <Beat a={a} gait={gait} jump={showAt} />), p('bewegung', 'Bewegung', <Values ride={ride} gait={gait} before={before} />)]);

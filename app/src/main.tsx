@@ -4,6 +4,10 @@ import { createRoot } from 'react-dom/client';
 import { load } from './data/store.ts';
 import { App } from './ui/App.tsx';
 import './ui/style.css';
+import { restoreRun, resumeRun } from './training/session.ts';
+import { startTheme } from './ui/theme.ts';
 
-void load();
+startTheme();
+restoreRun();
+void load().then(resumeRun);
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

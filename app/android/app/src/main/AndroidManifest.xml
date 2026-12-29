@@ -43,4 +43,6 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Wechsel im Training kommen bei gesperrtem Bildschirm als Mitteilung, auf die Sekunde. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 </manifest>

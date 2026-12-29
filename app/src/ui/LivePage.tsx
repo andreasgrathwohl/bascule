@@ -3,6 +3,8 @@ import type { LiveView } from 'bascule-auswertung/live';
 import { command, connect, leaveLive, rejoin, startLive, type State } from '../data/store.ts';
 import type { Sport } from '../sensor/protocol.ts';
 import { Back, clock, Icon, Segments, Sheet } from './parts.tsx';
+import { useAwake } from './awake.ts';
+import { paceText } from './TrainingPage.tsx';
 import { lastSport, setLastSport } from './SensorPage.tsx';
 
 const NAME = { stand: 'Halt', walk: 'Schritt', trot: 'Trab', canter: 'Galopp' }, BEAT = { walk: 'Schritte', trot: 'Tritte', canter: 'Galoppsprünge' }, MOVING = ['walk', 'trot', 'canter'] as const;
@@ -16,14 +18,7 @@ export function LivePage({ s }: { s: State }) {
   useEffect(() => { if (on) void startLive(); }, [on]);
   useEffect(() => () => leaveLive(), []);
   useEffect(() => { if (!live?.lost) return; const t = setInterval(() => void rejoin(), 8000); return () => clearInterval(t); }, [live?.lost]);
-  // Der Bildschirm bleibt an, auch nachdem man kurz in einer anderen App war.
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null, gone = false;
-    const hold = () => { if (document.visibilityState === 'visible') void navigator.wakeLock?.request('screen').then((l) => { if (gone) void l.release(); else lock = l; }, () => {}); };
-    hold();
-    document.addEventListener('visibilitychange', hold);
-    return () => { gone = true; document.removeEventListener('visibilitychange', hold); void lock?.release(); };
-  }, []);
+  useAwake();
   const run = async (f: () => Promise<unknown>) => { setWorking(true); await f(); setWorking(false); };
 
   if (!live) return <main className="wide"><header className="top"><Back to="#/sensor">Sensor</Back></header>
@@ -43,7 +38,7 @@ export function LivePage({ s }: { s: State }) {
         <p className="hand-now">{live.lost ? 'Der Sensor nimmt weiter auf. Sobald er in der Nähe ist, geht es hier weiter.'
           : hand === 'left' ? <><Icon d="M20 19v-5a5 5 0 0 0-5-5H4M9 4L4 9l5 5" size={44} width={2.6} />linke Hand</>
           : hand === 'right' ? <><Icon d="M4 19v-5a5 5 0 0 1 5-5h11M15 4l5 5-5 5" size={44} width={2.6} />rechte Hand</> : hand === 'straight' ? 'geradeaus' : ' '}</p>
-        <p className="beat">{v.perMinute && gait && gait !== 'stand' ? `${Math.round(v.perMinute)} ${BEAT[gait]} je Minute` : ' '}</p>
+        <p className="beat">{v.perMinute && gait && gait !== 'stand' ? `${Math.round(v.perMinute)} ${BEAT[gait]} je Minute` : '\u00a0'}{!live.lost && sport === 3 && sensor.status?.speed != null ? `, ${paceText(sensor.status.speed)} m/min` : ''}</p>
       </div>
     </section>
     <section className="tally">

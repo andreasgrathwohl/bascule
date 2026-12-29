@@ -11,6 +11,7 @@ import { Canter, Course, CrossJumps, Pace } from './CrossReport.tsx';
 import { Jumps, JumpValues } from './JumpReport.tsx';
 import { Beat, Hands, Values } from './MotionReport.tsx';
 import { clock, Icon, Segments } from './parts.tsx';
+import { useSwipeParts } from './gestures.ts';
 import { swap, useTwo } from './route.ts';
 import { Timeline } from './Timeline.tsx';
 
@@ -49,6 +50,8 @@ export function Report({ a, ride, all, part, trainings }: { a: Analysis; ride: R
 
   const flat = groups.flat(), group = groups.find((g) => g.some((x) => x.id === part)) ?? groups[0], one = flat.find((x) => x.id === part) ?? flat[0];
   const shown = two ? group : [one], motion = shown.some((x) => x.id === 'takt' || x.id === 'bewegung');
+  const pages = two ? groups.map((g) => g[0].id) : flat.map((x) => x.id), here = pages.indexOf(shown[0].id), body = useRef<HTMLDivElement>(null);
+  useSwipeParts(body, { prev: here > 0 ? () => open(pages[here - 1]) : undefined, next: here < pages.length - 1 ? () => open(pages[here + 1]) : undefined });
   // Neuer Teil beginnt oben, die Leiste zeigt ihn an.
   const now = shown[0].id, first = useRef(true);
   useEffect(() => {
@@ -59,9 +62,11 @@ export function Report({ a, ride, all, part, trainings }: { a: Analysis; ride: R
   }, [now]);
   return <div>
     <div className="tabs" ref={tabs} role="group" aria-label="Teile des Ritts">{(two ? groups : flat.map((x) => [x])).map((g) => <button type="button" key={g[0].id} aria-current={g.includes(shown[0]) ? 'true' : undefined} onClick={() => open(g[0].id)}>{g.map((x) => x.label).join(' und ')}</button>)}</div>
+    <div ref={body} className="turn">
     {shown[0] === flat[0] && noted}
     {motion && choose}
     <div className={shown.length > 1 ? 'pair' : undefined}>{shown.map((x) => <div key={x.id} data-part={x.id}>{x.view}</div>)}</div>
+    </div>
   </div>;
 }
 

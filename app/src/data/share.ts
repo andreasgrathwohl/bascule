@@ -27,6 +27,13 @@ export async function shareTarget(name: string): Promise<{ write: Sink; finish: 
   return { write: async (b) => { await Filesystem.appendFile({ path, directory, data: toBase64(b) }); size += b.length; }, finish: async () => {
     if ((await Filesystem.stat({ path, directory })).size !== size) throw new Error('Das Gerät hat nicht alles gespeichert. Ist der Speicher voll?');
     const { uri } = await Filesystem.getUri({ path, directory });
-    try { await Share.share({ title: name, files: [uri], dialogTitle: 'Sicherung ablegen' }); return true; } catch (e) { if (/cancel/i.test(e instanceof Error ? e.message : String(e))) return false; throw e; }
+    try { await Share.share({ title: name, files: [uri], dialogTitle: 'Teilen oder ablegen' }); return true; } catch (e) { if (/cancel/i.test(e instanceof Error ? e.message : String(e))) return false; throw e; }
   } };
+}
+
+/** Eine kleine Datei weitergeben. false = abgebrochen */
+export async function shareFile(name: string, data: Blob | string): Promise<boolean> {
+  const t = await shareTarget(name), b = new Uint8Array(await new Blob([data]).arrayBuffer());
+  for (let o = 0; o < b.length; o += 1 << 20) await t.write(b.subarray(o, o + (1 << 20)));
+  return t.finish();
 }

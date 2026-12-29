@@ -22,3 +22,4 @@ function call<T>(message: object, transfer: Transferable[] = []): Promise<T> {
 
 export const analyseFile = (data: Uint8Array, leadReference?: LeadReference) => call<Analysed>({ kind: 'analyse', data, leadReference }, [data.buffer as ArrayBuffer]);
 export const makeExamples = () => call<DemoRide[]>({ kind: 'examples', now: Date.now() });
+export const gpxOf = (data: Uint8Array, name: string) => call<string>({ kind: 'gpx', data, name }, [data.buffer as ArrayBuffer]);

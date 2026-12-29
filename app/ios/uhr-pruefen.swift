@@ -1,4 +1,4 @@
-// Prüft den Ablauf der Uhr ohne Xcode: swiftc BasculeWatch/Plan.swift pruefen.swift -parse-as-library -o /tmp/uhr && /tmp/uhr
+// Prüft den Ablauf der Uhr ohne Xcode, aus app/ios: swiftc App/BasculeWatch/Plan.swift uhr-pruefen.swift -parse-as-library -o /tmp/uhr && /tmp/uhr
 import Foundation
 
 @main

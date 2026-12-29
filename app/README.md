@@ -28,16 +28,27 @@ Protokoll wie die Firmware und liefert 22 künstliche Ritte aus Dressur, Springe
 
 ## Apple Watch
 
-Liegt in `ios/uhr` und ist **noch nicht fest eingebaut**, damit ein Fehler darin die iPhone-App nicht
-aufhält. Die Uhr zeigt Gangart und Restzeit, tippt bei jedem Wechsel ans Handgelenk und zählt auch ohne
+Steckt in der iPhone-App (`ios/App/BasculeWatch`, Brücke `ios/App/App/WatchPlugin.swift`) und kommt mit ihr
+auf die Uhr. Sie zeigt Gangart und Restzeit, tippt bei jedem Wechsel ans Handgelenk und zählt auch ohne
 Verbindung weiter; Pause und Überspringen gehen nur mit Verbindung. Ablauf: Training auf dem iPhone
 starten, dann Bascule auf der Uhr öffnen. Mit gesenktem Arm bleibt sie höchstens eine Stunde wach.
 
-- Einbauen auf einem Mac: `gem install xcodeproj`, dann `ruby app/ios/uhr/einbauen.rb`. Danach das Schema
-  „App“ bauen. Die Uhr braucht watchOS 10 und eine eigene Kennung `app.bascule.pferd.watchkitapp`.
-- Ablauf prüfen, auch ohne Mac: erste Zeile in `ios/uhr/pruefen.swift`.
-- Der Auftrag „uhr“ in `.github/workflows/ios.yml` baut sie probeweise. Ist er einmal grün, das Ergebnis
-  des Skripts einchecken und den Ordner `ios/uhr` samt Auftrag entfernen.
+- Braucht watchOS 10 und die eigene Kennung `app.bascule.pferd.watchkitapp`.
+- Ablauf prüfen, auch ohne Mac: erste Zeile in `ios/uhr-pruefen.swift`.
+
+## Bedienen wie am iPhone
+
+`src/ui/gestures.ts`: vom linken Rand zurück (die Seite davor liegt schon darunter), quer durch die Teile
+eines Ritts, Blätter nach unten weg. Zurück heißt immer eine Ebene hoch (`above` in `App.tsx`), und die Seite
+steht dort, wo man sie verlassen hat. Android nutzt seine eigene Zurück-Geste.
+
+## Teilen und Vergleichen
+
+- **Ritt teilen:** Bild (`ui/picture.ts`), Tabelle je Sekunde als CSV, Spur als GPX (enthält echte Orte), ganzer
+  Ritt als kleine Sicherung für ein anderes Gerät. Am Pferd: alle Ritte als Tabelle.
+- **Vergleichen:** zwei Ritte desselben Pferds, Wert für Wert (`analysis/compare.ts`). Fett ist nur, was
+  deutlicher abweicht als die Messung schwankt; was besser ist, sagt die App nicht.
+- Geprüft mit `node e2e/teilen.mjs`, neben `node e2e/weg.mjs`.
 
 ## Noch offen
 
@@ -47,7 +58,8 @@ starten, dann Bascule auf der Uhr öffnen. Mit gesenktem Arm bleibt sie höchste
   Hunderte MB sind nur im Browser geprüft, nicht auf einem Handy.
 - Stimme, Vibration und Mitteilungen im Training sind auf keinem echten Handy geprüft. Tempo live
   braucht die Firmware ab dem Stand mit Tempo in „Zustand“.
-- Die Uhr-App ist weder in Xcode gebaut noch auf einer Uhr gelaufen.
+- Die Uhr-App baut in Xcode, ist aber noch auf keiner Uhr gelaufen. Wischgesten und das Teilen-Fenster sind
+  nur im Browser geprüft.
 - Ereignisse in der Entwicklung (Hufschmied, Sattel).
 - Schwellen für „als üblich“ sind Annahmen (`MARGIN` in `insight.ts`).
 - App-Symbol ist noch das von Capacitor.

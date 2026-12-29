@@ -1,8 +1,8 @@
 import { LiveRide, type LiveView } from 'bascule-auswertung/live';
 import { ANALYSIS_VERSION, LEVEL_S, type Analysis } from 'bascule-auswertung';
 import { useSyncExternalStore } from 'react';
-import { analyseFile, makeExamples } from '../analysis/client.ts';
-import { intervalHeadline, intervalsOf } from '../analysis/intervals.ts';
+import { analyseFile, gpxOf, makeExamples } from '../analysis/client.ts';
+import { intervalHeadline, intervalsOf, trainingOf } from '../analysis/intervals.ts';
 import { comparable, headline, pattern, toMetrics } from '../analysis/insight.ts';
 import { crossHeadline, crossMetrics } from '../analysis/cross.ts';
 import { jumpHeadline, jumpMetrics } from '../analysis/jumps.ts';
@@ -12,7 +12,7 @@ import { FLAG, Sensor, type Sport, type Status, type StoredRide } from '../senso
 import { transferRide } from '../sensor/transfer.ts';
 import { analysisName, matchHorses, plan, rawName, readBackup, restoreRide, saveable, writeBackup, type Backup, type Plan } from './backup.ts';
 import { openFiles, type Files } from './files.ts';
-import { clearShared, shareTarget } from './share.ts';
+import { clearShared, shareFile, shareTarget } from './share.ts';
 import { inMinutes, TEMPLATES, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
 import type { Ground, Horse, Library, Ride } from './types.ts';
 
@@ -275,6 +275,18 @@ export async function saveBackup() {
     } else set({ backup: { ...IDLE, note: 'Abgebrochen, es wurde nichts gesichert.' } });
   } catch (e) { console.error(e); set({ backup: { ...IDLE, error: `Die Sicherung hat nicht geklappt: ${message(e)}` } }); }
   await lock?.release().catch(() => {});
+}
+
+/** Ein Ritt samt Pferd als kleine Sicherung: Auf dem anderen Gerät unter „Einspielen“ öffnen. false = abgebrochen */
+export async function shareRide(id: string, name: string): Promise<boolean> {
+  const ride = state.rides.find((r) => r.id === id)!, training = trainingOf(ride, state.trainings), target = await shareTarget(`${name}.bascule`);
+  await writeBackup({ horses: state.horses.filter((h) => h.id === ride.horse), rides: [ride], plans: [], trainings: training ? [training] : [] }, files, target.write, () => {});
+  return target.finish();
+}
+export async function shareGpx(id: string, name: string): Promise<boolean> {
+  const data = await files.read(rawName(id));
+  if (!data) throw new Error('Die Aufzeichnung fehlt.');
+  return shareFile(`${name}.gpx`, await gpxOf(data, name));
 }
 
 export async function openBackup(file: Blob): Promise<{ backup: Backup; plan: Plan } | null> {

@@ -11,6 +11,7 @@ Ein eigener Mac ist dafür nicht nötig. Ablauf: `.github/workflows/testflight.y
 2. **Team-ID** notieren: [developer.apple.com/account](https://developer.apple.com/account), Abschnitt „Membership“. Zehn Zeichen.
 3. **Kennung anlegen:** [Identifiers](https://developer.apple.com/account/resources/identifiers/list), „+“, App IDs, App.
    Bundle ID „Explicit“: `app.bascule.pferd`. Keine Capabilities ankreuzen, Bluetooth braucht keine.
+   Die Kennung der Uhr, `app.bascule.pferd.watchkitapp`, soll Xcode beim ersten Hochladen selbst anlegen.
 4. **App anlegen:** [App Store Connect](https://appstoreconnect.apple.com/apps), „+“, Neue App. Plattform iOS,
    Sprache Deutsch, Bundle ID von oben, SKU frei (etwa `bascule`). Der Name muss im ganzen App Store
    frei sein. Ist „Bascule“ vergeben, einen anderen nehmen; auf dem iPhone steht weiter „Bascule“.

@@ -1,4 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useSwipeDown } from './gestures.ts';
+import { goUp } from './route.ts';
 
 export const GAIT_COLOR = ['var(--stand)', 'var(--walk)', 'var(--trot)', 'var(--canter)'];
 
@@ -17,7 +19,7 @@ export const time = (ms: number) => (ms ? new Date(ms).toLocaleTimeString('de-DE
 export function Icon({ d, size = 24, width = 2 }: { d: string; size?: number; width?: number }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
 }
-export const Back = ({ to, children }: { to: string; children: ReactNode }) => <a className="back" href={to}><Icon d="M15 5l-7 7 7 7" size={20} width={2.4} />{children}</a>;
+export const Back = ({ to, children }: { to: string; children: ReactNode }) => <a className="back" href={to} onClick={(e) => { e.preventDefault(); goUp(to.slice(1)); }}><Icon d="M15 5l-7 7 7 7" size={20} width={2.4} />{children}</a>;
 
 export function Segments<T extends string | number>({ label, options, value, onPick }: { label: string; options: [T, string][]; value: T; onPick: (v: T) => void }) {
   return <div className="segments" role="group" aria-label={label}>{options.map(([v, t]) => <button key={v} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{t}</button>)}</div>;
@@ -36,8 +38,9 @@ export function Pattern({ bars, height = 62 }: { bars: [number, number][]; heigh
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  useSwipeDown(ref);
   return <dialog ref={ref} aria-label={title} onClose={onClose} onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
-    <div className="body"><h2>{title}</h2>{children}</div>
+    <div className="body"><i className="grab" /><h2>{title}</h2>{children}</div>
   </dialog>;
 }
 

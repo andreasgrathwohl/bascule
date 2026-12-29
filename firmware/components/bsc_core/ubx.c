@@ -107,6 +107,24 @@ static size_t key(uint8_t *p, size_t n, uint32_t k, uint32_t v)
     return n + 4 + size;
 }
 
+int bsc_ubx_ack(const bsc_ubx_t *u)
+{
+    if (u->cls != 0x05 || u->id > 1 || u->len != 2 || u->payload[0] != 0x06 || u->payload[1] != 0x8a)
+        return 0;
+    return u->id ? 1 : -1;
+}
+
+size_t bsc_ubx_signals(uint8_t *buf, size_t cap)
+{
+    uint8_t p[32] = {0, 1, 0, 0};
+    size_t n = 4;
+    n = key(p, n, 0x1031001f, 1); // GPS
+    n = key(p, n, 0x10310021, 1); // Galileo
+    n = key(p, n, 0x10310022, 0); // BeiDou
+    n = key(p, n, 0x10310025, 0); // GLONASS
+    return bsc_ubx_frame(buf, cap, 0x06, 0x8a, p, (uint16_t)n);
+}
+
 size_t bsc_ubx_config(uint8_t *buf, size_t cap, uint32_t baud, uint16_t period_ms)
 {
     uint8_t p[64] = {0, 1, 0, 0}; // Version 0, Ebene RAM

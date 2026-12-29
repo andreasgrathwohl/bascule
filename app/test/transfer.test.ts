@@ -1,7 +1,7 @@
 import { analyse } from 'bascule-auswertung';
 import { ride } from 'bascule-auswertung/horse';
 import { decode, readPage, PAGE, toRaw } from 'bascule-auswertung/recording';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { MemoryFiles } from '../src/data/files.ts';
 import { DemoDevice, type Faults } from '../src/demo/device.ts';
 import { encode } from '../src/demo/encode.ts';
@@ -97,4 +97,58 @@ test('Aufschreiben und Lesen verändern die Auswertung nicht', () => {
   expect(b.handChanges).toBe(a.handChanges);
   expect(b.rhythm.trot!.perMinute).toBeCloseTo(a.rhythm.trot!.perMinute, 1);
   expect(b.movement.trot!.rise).toBeCloseTo(a.movement.trot!.rise, 3);
+});
+
+test('unlesbare Seite: der Rest kommt an, die Auswertung kennt die Lücke', async () => {
+  const files = new MemoryFiles(), d = device(), gone = new Set([3, 4, PAGES.length - 1]);
+  await run(d, files, { unreadable: (_, seq) => gone.has(seq) });
+  const data = (await files.read('r'))!;
+  expect(data.length).toBe(PAGES.length * PAGE);
+  PAGES.forEach((p, i) => { if (gone.has(i)) expect(readPage(data, i * PAGE)).toBeNull(); else expect(data.subarray(i * PAGE, (i + 1) * PAGE)).toEqual(p); });
+  expect(d.rides[0].flags & FLAG.transferred).toBeTruthy();
+  const pages = PAGES.map((_, i) => readPage(data, i * PAGE)).filter((p) => p !== null), ridden = decode(pages);
+  expect(ridden.missingPages).toBeGreaterThanOrEqual(2);
+  expect(analyse(toRaw(ridden)).table.trot.left).toBeGreaterThan(20);
+});
+
+test('unlesbare Seite und Abriss: Fortsetzen bleibt möglich', async () => {
+  const files = new MemoryFiles(), d = device(), unreadable = (_: number, seq: number) => seq === 5;
+  await expect(run(d, files, { unreadable, cut: (n) => n === 400 })).rejects.toThrow();
+  await run(d, files, { unreadable });
+  expect((await files.size('r')) / PAGE).toBe(PAGES.length);
+  expect(readPage((await files.read('r'))!, 5 * PAGE)).toBeNull();
+});
+
+test('ein fremder Platzhalter gilt nicht als vermerkt', async () => {
+  const files = new MemoryFiles(), d = device();
+  await run(d, files, { unreadable: (_, seq) => seq === 5 });
+  const { goodPages } = await import('../src/sensor/transfer.ts'), data = (await files.read('r'))!;
+  expect(goodPages(data, 7)).toBe(PAGES.length);
+  data[5 * PAGE + 12] = 6;
+  expect(goodPages(data, 7)).toBe(5);
+  data.fill(0, 5 * PAGE, 6 * PAGE); // Loch nach einem Absturz des Handys
+  expect(goodPages(data, 7)).toBe(5);
+});
+
+test('ein Ritt, der nicht ankommt, hält die übrigen nicht auf', async () => {
+  const files = new MemoryFiles(), bad = encode(RAW, 8, 1, 1_798_000_100);
+  bad[10] = bad[10].slice(); bad[10][500] ^= 1; // auf dem Sensor kaputt, Prüfsumme passt nie
+  vi.resetModules();
+  vi.doMock('../src/data/files.ts', () => ({ openFiles: () => files }));
+  vi.doMock('../src/analysis/client.ts', () => ({
+    analyseFile: () => Promise.reject(new Error('hier nicht geprüft')),
+    makeExamples: async () => [[7, PAGES], [8, bad], [9, encode(RAW, 9, 1, 1_798_000_200)]].map(([id, pages]) => ({ id, pages, startUnix: 1_798_000_000, seconds: 40, sport: 1, flags: 0 })),
+  }));
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const store = await import('../src/data/store.ts');
+  await store.load();
+  await store.connect('example');
+  await store.transferAll({});
+  const { sensor, rides } = store.snapshot();
+  expect(sensor.phase).toBe('on');
+  expect(sensor.error).toContain('Ritt 8');
+  expect(sensor.fresh.map((r) => r.id)).toEqual([8]);
+  expect(rides.filter((r) => r.state === 'loading').map((r) => r.number)).toEqual([8]);
+  log.mockRestore();
+  vi.doUnmock('../src/data/files.ts'); vi.doUnmock('../src/analysis/client.ts');
 });

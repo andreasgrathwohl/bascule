@@ -50,6 +50,7 @@ typedef enum {
     BSC_EV_PAGES_DROPPED = 3, // value = Seiten, die der Speicher nicht annahm
     BSC_EV_STOP = 4,          // value = bsc_stop_reason_t
     BSC_EV_MARKER = 5,        // Markierung aus der App
+    BSC_EV_SENSOR_RESTART = 6, // Bewegungssensor hatte seine Einstellung verloren
 } bsc_event_t;
 
 typedef struct __attribute__((packed)) {

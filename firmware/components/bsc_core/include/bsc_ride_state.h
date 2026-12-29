@@ -7,6 +7,7 @@ typedef enum {
     BSC_READY,      // wach, GPS sucht, App kann koppeln
     BSC_RECORDING,
     BSC_DOCKED,     // am USB: laden und übertragen
+    BSC_CHECKING,   // von Bewegung geweckt: Funk und GPS bleiben aus, bis sie anhält
 } bsc_state_t;
 
 typedef enum {
@@ -30,6 +31,7 @@ typedef struct {
     bsc_state_t state;
     uint32_t history;  // je Bit eine Sekunde, 1 = Bewegung
     uint32_t still_s;
+    uint32_t check_s;
     bool hold_off;     // nach Stopp aus der App nicht gleich wieder starten
     bsc_stop_reason_t stop_reason;
 } bsc_ride_state_t;
@@ -39,8 +41,11 @@ typedef struct {
 #define BSC_STILL_STOP_S 300
 #define BSC_STILL_SLEEP_S 300
 #define BSC_HOLD_OFF_S 60
+#define BSC_CHECK_WINDOW_S 15
+#define BSC_CHECK_MOVING_S 5
 
-void bsc_ride_state_init(bsc_ride_state_t *s);
+// woken = Bewegung hat aus dem Tiefschlaf geweckt.
+void bsc_ride_state_init(bsc_ride_state_t *s, bool woken);
 // Einmal je Sekunde.
 bsc_state_t bsc_ride_state_tick(bsc_ride_state_t *s, const bsc_inputs_t *in);
 

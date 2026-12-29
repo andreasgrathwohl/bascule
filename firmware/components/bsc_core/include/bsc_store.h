@@ -54,6 +54,8 @@ typedef struct {
 } bsc_store_t;
 
 bsc_store_result_t bsc_store_mount(bsc_store_t *s, bsc_device_t dev);
+// Nummern bis last_used sind vergeben, auch wenn das Verzeichnis sie nicht mehr kennt.
+void bsc_store_reserve_ids(bsc_store_t *s, uint32_t last_used);
 bsc_store_result_t bsc_store_begin(bsc_store_t *s, uint32_t start_unix, uint8_t role, uint8_t sport, uint32_t *id);
 // Versiegelt die Seite (Ritt, Nummer, CRC) im übergebenen Puffer und schreibt sie.
 bsc_store_result_t bsc_store_append(bsc_store_t *s, uint8_t *page);

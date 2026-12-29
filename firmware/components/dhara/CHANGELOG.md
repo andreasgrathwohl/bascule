@@ -7,6 +7,13 @@ and this component adheres to [Semantic Versioning](https://semver.org/spec/v2.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Local patch (Bascule, not in Espressif's component):** `raw_gc()` no longer
+  fails for good when a live page is uncorrectable. The sector is remapped to an
+  unprogrammed page (reads as 0xff) so that garbage collection, and with it every
+  later write, can proceed. Host test: `firmware/test/test_dhara.c`.
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

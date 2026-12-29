@@ -64,8 +64,8 @@ Quellen: [ST](https://www.st.com/resource/en/data_brief/steval-mki247a.pdf),
 | 18 | TX des Moduls |
 | 8 | PPS |
 
-**Pin 5** meldet „USB steckt“. Eine Brücke von 5 nach 3V3 heißt: koppeln und
-übertragen erlaubt, keine Aufnahme. Brücke ab: Der Sensor nimmt auf.
+**Pin 5** meldet „USB steckt“. Eine Brücke von 5 nach 3V3 heißt: übertragen,
+in den ersten zwei Minuten auch neu koppeln, keine Aufnahme. Brücke ab: Der Sensor nimmt auf.
 Kabel zum Speicher kurz halten, höchstens 10 cm.
 
 ## Aufspielen

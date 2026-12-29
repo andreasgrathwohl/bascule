@@ -77,6 +77,14 @@ void bsc_fifo_word(bsc_fifo_t *f, uint8_t tag, uint8_t cnt, const uint8_t data[6
 
 void bsc_fifo_flush(bsc_fifo_t *f) { close_slot(f); }
 
+void bsc_fifo_restart(bsc_fifo_t *f, uint32_t missing)
+{
+    f->slot_open = f->have_ts = false; // der Zeittakt des Sensors beginnt von vorn
+    if (missing && f->lost)
+        f->lost(f->ctx, f->next_index, missing);
+    f->next_index += missing;
+}
+
 void bsc_packer_init(bsc_packer_t *p, bsc_writer_t *out)
 {
     memset(p, 0, sizeof *p);

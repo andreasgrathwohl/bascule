@@ -335,11 +335,21 @@ static int raw_gc(struct dhara_map *m, dhara_page_t src,
 
     /* Rewrite it at the front of the journal with updated metadata */
     ck_set_count(dhara_journal_cookie(&m->journal), m->count);
-    if (dhara_journal_copy(&m->journal, src, meta, err) < 0) {
-        return -1;
+    if (!dhara_journal_copy(&m->journal, src, meta, &my_err)) {
+        return 0;
     }
 
-    return 0;
+    /* Local patch (Bascule): the page is uncorrectable, its contents are lost
+     * for good. Failing here would fail every later write as well, because the
+     * tail could never move past this page. Keep the sector mapped, but to an
+     * unprogrammed page (as pad_queue does), which reads back as 0xff.
+     */
+    if (my_err == DHARA_E_ECC) {
+        return dhara_journal_enqueue(&m->journal, NULL, meta, err);
+    }
+
+    dhara_set_error(err, my_err);
+    return -1;
 }
 
 static int pad_queue(struct dhara_map *m, dhara_error_t *err)

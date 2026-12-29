@@ -23,7 +23,10 @@ export interface Status {
   pagesTotal: number;
   deviceId: string;
   firmware: string;
+  /** Gestörte Bauteile, siehe FAULT */
+  faults: number;
 }
+export const FAULT = { storage: 1, motion: 2, radio: 4 };
 
 export interface StoredRide { id: number; pages: number; startUnix: number; seconds: number; flags: number; sport: Sport; role: number }
 export const FLAG = { open: 1, transferred: 2, free: 4, recovered: 8 };
@@ -33,7 +36,11 @@ export class SensorError extends Error {
   constructor(code: number, message: string) { super(message); this.code = code; }
 }
 export const CLOSED = -1, TIMEOUT = -2, CANCELLED = -3, NOT_FOUND = 3, BUSY = 4;
-const RESULT = ['', 'Der Sensor versteht die Anfrage nicht.', 'Der Sensor kennt diesen Befehl nicht. Firmware und App passen nicht zusammen.', 'Der Ritt ist nicht mehr auf dem Sensor.', 'Der Sensor ist gerade beschäftigt.', 'Der Sensor kann seinen Speicher nicht lesen.'];
+const RESULT = ['', 'Der Sensor versteht die Anfrage nicht.', 'Der Sensor kennt diesen Befehl nicht. Firmware und App passen nicht zusammen.', 'Der Ritt ist nicht mehr auf dem Sensor.', 'Der Sensor ist gerade beschäftigt.', 'Der Sensor kann seinen Speicher nicht lesen.',
+  'Am USB-Kabel nimmt der Sensor nicht auf. Bitte erst abstecken.', 'Der Speicher des Sensors ist voll. Bitte erst die Ritte übertragen.', 'Im Sensor ist ein Bauteil gestört, er kann nicht aufnehmen.',
+  'Der Akku ist zu leer für eine Aufnahme. Bitte erst laden.', 'Das geht nur, solange der Sensor am USB-Kabel steckt.'];
+/** Versatz eines Stücks ohne Daten: Diese Seite gibt der Speicher des Sensors nicht mehr her. */
+export const UNREADABLE = 0xffff;
 
 const OP = { status: 1, time: 2, sport: 3, list: 5, read: 6, confirm: 7, start: 8, stop: 9, cancel: 12, rideSport: 13 };
 
@@ -129,7 +136,7 @@ export class Sensor {
     return {
       recording: b[1] === RECORDING, batteryPercent: b[2], gpsFix: b[6], satellites: b[7], seconds: u(12), pagesFree: u(24), pagesTotal: u(28),
       deviceId: [...b.subarray(32, 38)].map((x) => x.toString(16).padStart(2, '0')).join(''),
-      firmware: new TextDecoder().decode(b.subarray(38, 56)).replace(/\0.*$/s, ''),
+      firmware: new TextDecoder().decode(b.subarray(38, 56)).replace(/\0.*$/s, ''), faults: b[56] ?? 0,
     };
   }
 

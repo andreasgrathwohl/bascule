@@ -1,0 +1,16 @@
+menu "Bascule"
+    config BSC_SIMULATION
+        bool "Sensoren und Speicher simulieren"
+        default n
+        help
+            Läuft auf jedem ESP32-S3 ohne weitere Bauteile, auch im Emulator.
+            Ein künstlicher Ritt ersetzt Bewegungssensor und GPS, eine
+            Partition im internen Flash den aufgelöteten Speicher.
+    config BSC_SIM_RIDE_S
+        int "Dauer des simulierten Ritts in Sekunden"
+        depends on BSC_SIMULATION
+        default 60
+    config BSC_BLE
+        bool "Bluetooth"
+        default y
+endmenu

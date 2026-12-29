@@ -1,0 +1,99 @@
+#include "bascule.h"
+#include "board.h"
+#include "driver/gpio.h"
+#include "driver/ledc.h"
+#include "driver/rtc_io.h"
+#include "esp_adc/adc_cali_scheme.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_log.h"
+#include "esp_sleep.h"
+#include "sdkconfig.h"
+
+#if !CONFIG_BSC_SIMULATION
+static adc_oneshot_unit_handle_t s_adc;
+static adc_cali_handle_t s_cali;
+#endif
+
+void power_init(void)
+{
+#if !CONFIG_BSC_SIMULATION
+    const adc_oneshot_unit_init_cfg_t unit = {.unit_id = ADC_UNIT_1};
+    ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit, &s_adc));
+    const adc_oneshot_chan_cfg_t chan = {.atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT};
+    ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc, ADC_CHANNEL_3, &chan)); // GPIO 4
+    const adc_cali_curve_fitting_config_t cali = {.unit_id = ADC_UNIT_1, .chan = ADC_CHANNEL_3, .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT};
+    ESP_ERROR_CHECK(adc_cali_create_scheme_curve_fitting(&cali, &s_cali));
+    const gpio_config_t usb = {.pin_bit_mask = 1ULL << PIN_USB_SENSE, .mode = GPIO_MODE_INPUT, .pull_down_en = GPIO_PULLDOWN_ENABLE};
+    ESP_ERROR_CHECK(gpio_config(&usb));
+    const ledc_timer_config_t t = {.speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = LEDC_TIMER_10_BIT, .freq_hz = 1000, .clk_cfg = LEDC_AUTO_CLK};
+    ESP_ERROR_CHECK(ledc_timer_config(&t));
+    const ledc_channel_config_t c = {.gpio_num = PIN_LED, .speed_mode = LEDC_LOW_SPEED_MODE, .channel = LEDC_CHANNEL_0};
+    ESP_ERROR_CHECK(ledc_channel_config(&c));
+#endif
+}
+
+uint16_t power_battery_mv(void)
+{
+#if CONFIG_BSC_SIMULATION
+    return 3950;
+#else
+    static uint32_t smooth; // Funk zieht kurz die Spannung herunter
+    int raw, mv;
+    if (adc_oneshot_read(s_adc, ADC_CHANNEL_3, &raw) == ESP_OK && adc_cali_raw_to_voltage(s_cali, raw, &mv) == ESP_OK)
+        smooth = smooth ? (smooth * 7 + (uint32_t)mv * 2) / 8 : (uint32_t)mv * 2;
+    return (uint16_t)smooth;
+#endif
+}
+
+uint8_t power_battery_percent(uint16_t mv)
+{
+    // Typische LiPo-Kurve; mit dem echten Akku nachmessen.
+    static const struct { uint16_t mv; uint8_t pct; } c[] = {{3400, 0}, {3600, 10}, {3700, 25}, {3770, 45}, {3870, 65}, {4000, 85}, {4150, 100}};
+    if (mv <= c[0].mv)
+        return 0;
+    for (unsigned i = 1; i < sizeof c / sizeof c[0]; i++)
+        if (mv < c[i].mv)
+            return (uint8_t)(c[i - 1].pct + (mv - c[i - 1].mv) * (c[i].pct - c[i - 1].pct) / (c[i].mv - c[i - 1].mv));
+    return 100;
+}
+
+bool power_usb(void)
+{
+#if CONFIG_BSC_SIMULATION
+    return false;
+#else
+    return gpio_get_level(PIN_USB_SENSE);
+#endif
+}
+
+void power_led(bsc_state_t s, bool problem)
+{
+#if CONFIG_BSC_SIMULATION
+    (void)s; (void)problem;
+#else
+    // Aufruf je Sekunde: Aufnahme blinkt alle 4 s kurz, Laden leuchtet
+    // schwach, ein Problem blinkt jede zweite Sekunde.
+    static uint32_t n;
+    n++;
+    uint32_t duty = problem ? (n % 2 ? 600 : 0) : s == BSC_RECORDING ? (n % 4 ? 0 : 200) : s == BSC_READY ? (n % 2 ? 60 : 0) : s == BSC_DOCKED ? 40 : 0;
+    ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, duty);
+    ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
+#endif
+}
+
+void power_deep_sleep(void)
+{
+    ESP_LOGI("strom", "Tiefschlaf, Bewegung oder USB weckt");
+    source_gnss_power(false);
+    source_prepare_sleep();
+#if !CONFIG_BSC_SIMULATION
+    rtc_gpio_pullup_dis(PIN_USB_SENSE);
+    rtc_gpio_pulldown_en(PIN_USB_SENSE);
+    // Leerer Akku: nur noch das Ladekabel weckt, sonst zieht jede Bewegung weiter.
+    uint64_t pins = 1ULL << PIN_USB_SENSE;
+    if (power_battery_mv() >= 3400)
+        pins |= 1ULL << PIN_IMU_INT1;
+    ESP_ERROR_CHECK(esp_sleep_enable_ext1_wakeup(pins, ESP_EXT1_WAKEUP_ANY_HIGH));
+#endif
+    esp_deep_sleep_start();
+}

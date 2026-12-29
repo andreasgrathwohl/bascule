@@ -1,0 +1,93 @@
+# Aufzeichnung und Bluetooth, Fassung 1
+
+Verbindlich ist der Code: `firmware/components/bsc_core/include/bsc_format.h`.
+Gelesen wird mit `tools/ritt.mjs`, dieselbe Logik zieht später in die App um.
+Alle Zahlen little-endian.
+
+## Seiten
+
+Ein Ritt ist eine Folge von Seiten zu 2048 Byte: 32 Byte Kopf, bis zu 2016 Byte
+Einträge. Jede Seite trägt Rittnummer, laufende Nummer und CRC-32. Damit merkt
+die App fehlende und kaputte Seiten und fordert genau diese nach.
+
+| Versatz | Typ | Inhalt |
+|---|---|---|
+| 0 | u32 | `BSCP` |
+| 4 | u8 | Fassung = 1 |
+| 6 | u16 | belegte Nutzbytes |
+| 8 | u32 | Ritt |
+| 12 | u32 | Seite, ab 0 lückenlos |
+| 16 | u64 | Gerätezeit in µs |
+| 28 | u32 | CRC-32 über Kopf (CRC = 0) und belegte Nutzbytes |
+
+## Einträge
+
+Kopf: Art u8, reserviert u8, Länge u16. Nie über eine Seitengrenze. Unbekannte
+Arten überspringt der Leser.
+
+| Art | Inhalt | Takt |
+|---|---|---|
+| 1 Grunddaten | Messstelle, Sportart, Rate, Umrechnung, Gerätekennung, Firmware | einmal |
+| 2 Bewegung | erste Probennummer, Anzahl, je 3× Beschleunigung ±16 g und 3× Drehrate ±2000 °/s | 480 Hz |
+| 3 Stoß | dasselbe aus dem ±80-g-Kanal, nur 50 ms vor und nach Werten über 14 g | bei Bedarf |
+| 4 Uhr | Probennummer, Sensortakt, Gerätezeit zum selben Moment | 1 Hz |
+| 5 GPS | Ort, Höhe, Geschwindigkeit, Genauigkeiten, GPS-Zeit, Sekundenpuls | 10 Hz |
+| 6 Strom | Akkuspannung, Temperatur | alle 30 s |
+| 7 Ereignis | fehlende Proben, verworfene Seiten, Ende mit Grund, Markierung | bei Bedarf |
+| 8 Handyzeit | Gerätezeit und Uhrzeit des Handys | bei Verbindung |
+
+**Lücken:** Proben sind durchnummeriert. Fehlt etwas, errechnet die Firmware aus
+dem Zeittakt des Sensors die Anzahl und überspringt die Nummern. Wo genau in den
+letzten acht Proben (17 ms) die Lücke begann, ist nicht bekannt; danach stimmt
+die Zeit wieder.
+
+**Sportart** ist nur ein Etikett. Aufgezeichnet wird in jedem Modus alles, also
+lässt sich die Sportart nach dem Ritt ändern und jede Auswertung neu rechnen.
+
+**Mehrere Sensoren:** Die Messstelle (Gurt, Röhrbein hinten links/rechts, Kruppe,
+vorn) steht in den Grunddaten. Draußen gleicht die GPS-Zeit die Uhren ab, in der
+Halle die Handyzeit; fein nachgestellt wird über die gemeinsamen Schritte.
+
+Menge: im simulierten Ritt 7,3 KB/s, also rund 26 MB je Stunde. 512 MB reichen
+für etwa 19 Stunden Aufnahme.
+
+## Speicher
+
+128 Verzeichnisseiten, dahinter ein Ring aus Datenseiten. Überschrieben wird nur,
+was die App vollständig geprüft und bestätigt hat, der älteste Ritt zuerst. Ist
+alles voll und unbestätigt, endet die Aufnahme, statt Altes zu löschen. Nach
+einem Stromausfall findet der Start das Ende des angefangenen Ritts selbst. Der
+NAND-Treiber sichert seine Zuordnung in Gruppen; die letzten Sekunden vor dem
+Ausfall können deshalb fehlen.
+
+## Bluetooth
+
+Dienst `b15c0001-a257-4d3e-8f6c-912b5e0d7a41`, dazu `…0002` Befehle (schreiben und
+benachrichtigen), `…0003` Daten, `…0004` Livebild. Alles nur verschlüsselt.
+**Neue Handys koppeln nur, solange der Sensor am USB-Kabel steckt.**
+
+Befehl: Nummer u8, Kennung u8, Argumente. Antwort: Nummer | 0x80, Kennung,
+Ergebnis (0 = gut, 1 = falsche Anfrage, 2 = unbekannt, 3 = nicht gefunden,
+4 = beschäftigt, 5 = Lesefehler), Daten.
+
+| Nr. | Befehl | Argumente |
+|---|---|---|
+| 1 | Zustand | |
+| 2 | Uhrzeit | u64 Millisekunden seit 1970 |
+| 3 | Sportart ab jetzt | u8: 1 Dressur, 2 Springen, 3 Gelände |
+| 4 | Messstelle | u8 |
+| 5 | nächster Ritt | u32 letzte bekannte Nummer |
+| 6 | lesen | u32 Ritt, u32 erste Seite, u32 Anzahl |
+| 7 | bestätigen | u32 Ritt, u32 Seitenzahl |
+| 8, 9 | Start, Stopp | |
+| 10 | Livebild | u8 an/aus |
+| 11 | Markierung | u32 frei wählbar |
+| 12 | Lesen abbrechen | |
+| 13 | Sportart eines Ritts | u32 Ritt, u8 |
+
+„Lesen“ antwortet zweimal: gleich mit dem Ergebnis, am Ende mit der nächsten
+Seitennummer. Dazwischen kommen Stücke auf `…0003`: Seite u32, Versatz u16,
+Daten. Bricht die Verbindung ab, liest die App ab der ersten fehlenden Seite weiter.
+
+Livebild: erste Probennummer u32, Schrittweite u8, Anzahl u8, dann bis zu sechs
+Mittelwerte wie Art 2. 60 Hz. Es darf Pakete verlieren, die Aufnahme nicht.

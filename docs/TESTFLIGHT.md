@@ -27,11 +27,12 @@ Ein eigener Mac ist dafür nicht nötig. Ablauf: `.github/workflows/testflight.y
 | Art | Name | Inhalt |
 |---|---|---|
 | Variable | `APPLE_TEAM_ID` | Team-ID |
-| Secret | `ASC_KEY_ID` | Key-ID |
-| Secret | `ASC_ISSUER_ID` | Issuer-ID |
+| Variable | `ASC_KEY_ID` | Key-ID |
+| Variable | `ASC_ISSUER_ID` | Issuer-ID |
 | Secret | `ASC_KEY_P8` | ganzer Inhalt der `.p8`-Datei, mit der BEGIN- und END-Zeile |
 
-Der Schlüssel darf alles im Apple-Konto. Er gehört nur in diese Umgebung: **nie ins Repo
+Die drei Variablen sind Kennungen und stehen lesbar in den Protokollen; ohne den Schlüssel nützen sie niemandem.
+Der Schlüssel (`ASC_KEY_P8`) muss ein Secret sein. Er darf alles im Apple-Konto. Er gehört nur in diese Umgebung: **nie ins Repo
 (es ist öffentlich) und nie in einen Chat.** Bei Verdacht in App Store Connect widerrufen.
 
 ## Neue Fassung aufs iPhone

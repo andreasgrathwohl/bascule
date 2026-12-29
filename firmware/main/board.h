@@ -45,6 +45,4 @@
 #else
 #define USB_SENSE_PULLDOWN 0 // Teiler 10k/15k auf der Platine zieht selbst nach unten; mehr Last senkt den Pegel zu weit
 #endif
-#define PIN_CHARGE_OFF 9
-#define PIN_BATTERY_TEMP 1
 #define PIN_LED 6

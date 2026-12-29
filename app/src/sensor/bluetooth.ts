@@ -52,7 +52,7 @@ async function open(choose: boolean): Promise<Link> {
     if (Capacitor.getPlatform() === 'android') await BleClient.requestConnectionPriority(id, ConnectionPriority.CONNECTION_PRIORITY_HIGH).catch(() => {});
   } catch (e) {
     await BleClient.disconnect(id).catch(() => {});
-    throw new Error('Koppeln hat nicht geklappt. Beim ersten Mal muss der Sensor am USB-Kabel stecken.', { cause: e });
+    throw new Error('Koppeln hat nicht geklappt. Stecke den Sensor neu ans USB-Kabel und verbinde innerhalb von zwei Minuten.', { cause: e });
   }
   localStorage.setItem(LAST, JSON.stringify({ id, name }));
   return link;

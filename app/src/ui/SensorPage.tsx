@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { addHorse, command, connect, disconnect, isRecovered, pauseTransfer, transferAll, type State } from '../data/store.ts';
-import type { Sport } from '../sensor/protocol.ts';
+import { FAULT, type Sport } from '../sensor/protocol.ts';
 import { SPORT } from './HorsesPage.tsx';
 import { clock, day, NameSheet, Segments, time } from './parts.tsx';
 
 const LAST_HORSE = 'bascule.pferd', LAST_SPORT = 'bascule.sportart';
+
+const FAULTS: [number, string][] = [
+  [FAULT.motion, 'Der Bewegungsfühler antwortet nicht. Der Sensor kann gerade nicht aufnehmen und versucht es stündlich erneut.'],
+  [FAULT.storage, 'Der Speicher antwortet nicht. Der Sensor kann nicht aufnehmen, Ritte darauf sind gerade nicht erreichbar.'],
+];
 
 export function SensorPage({ s }: { s: State }) {
   const { sensor } = s, { status, progress, fresh } = sensor;
@@ -27,7 +32,7 @@ export function SensorPage({ s }: { s: State }) {
     {sensor.error && <p className="notice" role="alert">{sensor.error}</p>}
 
     {(sensor.phase === 'off' || sensor.phase === 'connecting') && <div className="section stack">
-      <p>Halte das Handy nah an den Sensor. Beim ersten Mal steckt der Sensor dafür am USB-Kabel, danach geht es ohne.</p>
+      <p>Halte das Handy nah an den Sensor. Beim ersten Mal stecke ihn dafür ans USB-Kabel und verbinde innerhalb von zwei Minuten, danach geht es ohne.</p>
       <button type="button" className="button" disabled={sensor.phase === 'connecting'} onClick={() => void connect('known')}>{sensor.phase === 'connecting' ? 'Verbindet …' : 'Verbinden'}</button>
       {sensor.phase === 'off' && <>
         <button type="button" className="button plain" onClick={() => void connect('choose')}>Anderen Sensor wählen</button>
@@ -37,6 +42,7 @@ export function SensorPage({ s }: { s: State }) {
     </div>}
 
     {status && (sensor.phase === 'on' || moving) && <>
+      {FAULTS.filter(([bit]) => status.faults & bit).map(([bit, text]) => <p key={bit} className="notice" role="alert">{text}</p>)}
       <section className="dark" style={{ margin: '18px 20px 0' }}>
         <div className="row"><strong style={{ fontSize: 18 }} aria-live="polite">{moving && progress ? `Ritt ${progress.index + 1} von ${progress.count}` : fresh.length ? `${fresh.length} ${fresh.length === 1 ? 'neuer Ritt' : 'neue Ritte'}` : 'Alles übertragen'}</strong><span className="small muted">Akku {status.batteryPercent} %</span></div>
         <p className="muted" style={{ margin: '4px 0 14px' }} >{moving && progress ? `${Math.floor(progress.share * 100)} %. Handy in der Nähe lassen.` : `${sensor.name}, Speicher zu ${Math.round((1 - status.pagesFree / Math.max(1, status.pagesTotal)) * 100)} % belegt`}</p>

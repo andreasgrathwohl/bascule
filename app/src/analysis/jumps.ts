@@ -1,7 +1,7 @@
 // Springen: Werte je Ritt und je Sprung. Alles folgt aus Analysis.jumps, nichts ist geraten.
 import type { Analysis, Jump } from 'bascule-auswertung';
 import type { Metrics, Ride } from '../data/types.ts';
-import { german, usual, type MetricInfo, type Usual } from './insight.ts';
+import { german, show, usual, type MetricInfo, type Usual } from './insight.ts';
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
@@ -11,15 +11,25 @@ export function lastStride(j: Jump): number | null {
   return j.approach.at(-1)! / median(j.approach.slice(0, -1)) - 1;
 }
 
-export interface JumpMetric extends MetricInfo { margin: number; note?: string }
-const row = (key: string, label: string, unit: string, digits: number, scale: number, higher: string, lower: string, margin: number, note?: string): JumpMetric => ({ key, label, unit, digits, scale, higher, lower, above: higher, below: lower, margin, note });
+export interface JumpMetric extends MetricInfo { margin: number }
 /** margin: kleinster auffälliger Abstand. Annahmen wie MARGIN in insight.ts. */
 export const JUMP_METRICS: JumpMetric[] = [
-  row('height', 'Höhe', 'cm', 0, 100, 'höher', 'niedriger', 0.06),
-  row('air', 'Flugzeit', 's', 2, 1, 'länger', 'kürzer', 0.04),
-  row('landing', 'Landestoß', 'g', 1, 1, 'härter', 'weicher', 0.6),
-  row('last', 'Letzter Galoppsprung', '%', 0, 100, 'länger', 'kürzer', 0.05),
+  { key: 'height', label: 'Höhe', unit: 'cm', digits: 0, scale: 100, higher: 'höher', lower: 'niedriger', above: 'höher', below: 'niedriger', margin: 0.06, certainty: 'geschätzt',
+    what: 'Weg des Sensors am Gurt nach oben, gerechnet ab seiner mittleren Höhe im Galopp. Nicht die Höhe des Hindernisses.', affects: 'Vor allem das Hindernis, dazu Absprungpunkt und Tempo.',
+    ifHigher: 'Meist waren die Hindernisse höher.', ifLower: 'Meist waren die Hindernisse niedriger.' },
+  { key: 'air', label: 'Flugzeit', unit: 's', digits: 2, scale: 1, higher: 'länger', lower: 'kürzer', above: 'länger', below: 'kürzer', margin: 0.04, certainty: 'gemessen',
+    what: 'Zeit zwischen Absprung und Landung, in der der Boden den Rumpf kaum trägt.', affects: 'Höhe und Weite des Hindernisses, Tempo.',
+    ifHigher: 'Meist waren die Hindernisse höher oder weiter.', ifLower: 'Meist waren die Hindernisse niedriger.' },
+  { key: 'landing', label: 'Landestoß', unit: 'g', digits: 1, scale: 1, higher: 'härter', lower: 'weicher', above: 'härter', below: 'weicher', margin: 0.6, certainty: 'gemessen',
+    what: 'Stärkster Stoß beim Landen, am Gurt gemessen. Was im Bein ankommt, ist etwas anderes.', affects: 'Höhe, Boden, steile Landung und wie fest der Gurt sitzt.',
+    ifHigher: 'Kann am Boden liegen oder an höheren Sprüngen. Waren die Hindernisse wie sonst?', ifLower: 'Kann am Boden liegen oder an niedrigeren Sprüngen.' },
+  { key: 'last', label: 'Letzter Galoppsprung', unit: '%', digits: 0, scale: 100, higher: 'länger', lower: 'kürzer', above: 'länger', below: 'kürzer', margin: 0.05, certainty: 'gemessen',
+    what: 'Dauer des letzten Galoppsprungs vor dem Absprung gegen die beiden davor. Die Länge in Metern misst der Sensor nicht.', affects: 'Distanz zum Hindernis und wie das Pferd aufgenommen wird.',
+    ifHigher: 'Das Pferd hat vor dem Absprung länger gewartet als sonst.', ifLower: 'Das Pferd kam vor dem Absprung schneller zum Boden als sonst.' },
 ];
+export const showJump = (i: JumpMetric, v: number) => (i.key === 'last' ? `${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${german(Math.abs(v * 100), 0)} %` : show(i, v));
+/** „2,8 bis 3,1 g“, bei gleichen Enden nur einmal */
+export const jumpRange = (i: JumpMetric, u: Usual) => { const a = showJump(i, u.low), b = showJump(i, u.high); return a === b ? a : `${a.replace(/ .*$/, '')} bis ${b}`; };
 
 const clean = (v: (number | null)[]) => v.filter((x): x is number => x !== null && Number.isFinite(x));
 export function jumpMetrics(a: Analysis): Metrics {
@@ -76,4 +86,11 @@ export function describe(j: Jump, all: Jump[]): string[] {
   }
   if (j.stridesSinceLast !== null) out.push(`${j.stridesSinceLast === 1 ? 'Ein Galoppsprung' : `${j.stridesSinceLast} Galoppsprünge`} seit dem Hindernis davor.`);
   return out;
+}
+
+/** Landestoß je Hand, ab drei Sprüngen auf jeder. */
+export function byHand(a: Analysis) {
+  const side = (hand: 'left' | 'right') => { const l = a.jumps.filter((j) => a.hands.some((h) => h.value === hand && j.takeoff >= h.from && j.takeoff < h.to)); return { n: l.length, landing: l.length ? median(l.map((j) => j.landingG)) : 0 }; };
+  const left = side('left'), right = side('right');
+  return left.n >= 3 && right.n >= 3 ? { left, right } : null;
 }

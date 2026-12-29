@@ -3,6 +3,7 @@ import { addHorse, renameHorse, type State } from '../data/store.ts';
 import type { Ride } from '../data/types.ts';
 import { Back, clock, day, NameSheet, Pattern, time } from './parts.tsx';
 import { go } from './route.ts';
+import { Trend } from './Trend.tsx';
 
 export const SPORT = ['ohne Sportart', 'Dressur', 'Springen', 'Gelände'];
 const newest = (rides: Ride[]) => rides.filter((r) => !r.removed && r.state !== 'loading').sort((a, b) => b.start - a.start || b.number - a.number);
@@ -20,6 +21,16 @@ function RideCard({ r, s, title }: { r: Ride; s: State; title: string }) {
     <div className="row"><strong>{title}</strong><span className="small muted">{SPORT[r.sport]}, {clock(r.seconds)} min</span></div>
     <p style={{ margin: '2px 0 10px' }}>{said(r, s.busy)} <Example r={r} /></p>
     {r.pattern && <Pattern bars={r.pattern} height={48} />}
+  </a>;
+}
+
+/** Kompakt für lange Listen. Betont ist nur, was vom Üblichen abweicht. */
+function RideRow({ r, s }: { r: Ride; s: State }) {
+  const text = said(r, s.busy), odd = text.includes('üblich');
+  return <a className="ride-row" href={`#/ritt/${r.id}`}>
+    <span className="row"><strong>{day(r.start)}</strong><span className="small muted">{SPORT[r.sport]}, {clock(r.seconds)} min</span></span>
+    {r.pattern && <Pattern bars={r.pattern} height={24} />}
+    <span className={odd ? 'small odd' : 'small muted'}>{text}</span>
   </a>;
 }
 
@@ -56,8 +67,9 @@ export function HorsePage({ s, id }: { s: State; id: string }) {
   if (!horse) return <main><div className="top"><Back to="#/">Pferde</Back></div><p className="section">Dieses Pferd gibt es nicht mehr.</p></main>;
   return <main className="wide">
     <div className="top"><Back to="#/">Pferde</Back><button type="button" className="link" onClick={() => setRenaming(true)}>Umbenennen</button></div>
-    <header className="pad" style={{ margin: '12px 0 18px' }}><h1>{horse.name}</h1><p className="muted">{rides.length === 1 ? '1 Ritt' : `${rides.length} Ritte`}</p></header>
-    <div className="stack list">{rides.map((r) => <RideCard key={r.id} r={r} s={s} title={day(r.start)} />)}</div>
+    <header className="pad" style={{ margin: '12px 0 18px' }}><h1>{horse.name}</h1><p className="muted">{rides.length === 1 ? '1 Ritt' : `${rides.length} Ritte`} {rides.some((r) => r.example) && <span className="tag">{rides.every((r) => r.example) ? 'Beispiele, keine echten Ritte' : 'Enthält Beispielritte'}</span>}</p></header>
+    <div className="columns even"><Trend rides={rides} />
+    {rides.length > 0 && <section className="paper rows" aria-label="Ritte">{rides.map((r) => <RideRow key={r.id} r={r} s={s} />)}</section>}</div>
     {!rides.length && <div className="section" style={{ paddingTop: 0 }}><p style={{ marginBottom: 14 }}>Noch kein Ritt. Hol ihn vom Sensor und wähl dabei {horse.name} aus.</p><button type="button" className="button" onClick={() => go('/sensor')}>Zum Sensor</button></div>}
     {renaming && <NameSheet title="Umbenennen" initial={horse.name} action="Speichern" onSave={(n) => renameHorse(id, n)} onClose={() => setRenaming(false)} />}
   </main>;

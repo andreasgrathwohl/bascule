@@ -27,6 +27,6 @@ Protokoll wie die Firmware und liefert acht künstliche Ritte.
 - **Bluetooth ist mit echtem Sensor ungetestet**, ebenso die App auf jedem echten Gerät.
   Die Android-Fassung lässt sich bauen, für iPhone und iPad ist auch das ungeprüft.
 - Übertragung nur bei geöffneter App; Sicherung und Umzug auf ein anderes Gerät fehlen.
-- Eigene Seiten für Springen und Gelände, Verlauf, Livebild.
+- Eigene Seite für Gelände, Ereignisse in der Entwicklung (Hufschmied, Sattel), Livebild, dunkles Aussehen.
 - Schwellen für „als üblich“ sind Annahmen (`MARGIN` in `insight.ts`).
 - App-Symbol ist noch das von Capacitor.

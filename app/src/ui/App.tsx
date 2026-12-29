@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useStore } from '../data/store.ts';
 import { HorsePage, HorsesPage } from './HorsesPage.tsx';
 import { Icon } from './parts.tsx';
@@ -7,6 +8,15 @@ import { SensorPage } from './SensorPage.tsx';
 
 export function App() {
   const s = useStore(), [page = '', id = ''] = useRoute();
+  // Nach dem Wechsel steht die neue Seite oben, und das Vorlesen beginnt bei ihrer Überschrift.
+  const first = useRef(true);
+  useEffect(() => {
+    const h = document.querySelector('h1');
+    document.title = page === 'sensor' ? 'Sensor – Bascule' : page && h ? `${h.textContent} – Bascule` : 'Bascule';
+    if (first.current) { first.current = false; return; }
+    scrollTo(0, 0);
+    if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }, [page, id, s.loaded]);
   let view;
   if (!s.loaded) view = <main>{s.error ? null : <p className="section muted">Lädt …</p>}</main>;
   else if (page === 'sensor') view = <SensorPage s={s} />;

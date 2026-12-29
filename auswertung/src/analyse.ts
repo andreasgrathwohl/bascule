@@ -8,6 +8,7 @@ import { FS, prepare, type Signal } from './signal.ts';
 import type { Analysis, RawRide } from './types.ts';
 
 export type * from './types.ts';
+export { RHYTHM_LIMITS } from './rhythm.ts';
 
 /** Fassung der Rechenwege. Verglichen werden nur Ritte derselben Fassung. */
 export const ANALYSIS_VERSION = 4;

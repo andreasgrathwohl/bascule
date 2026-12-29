@@ -2,7 +2,7 @@
 
 Entwurf der Bildschirme (bedienbar): <https://claude.ai/artifact/R7k7eRKTg2eN91vonjGSNb>
 Stand: 2026-12-29. Das Gerüst steht ([app/](app)): Pferde, Übertragung vom
-Sensor, Rittliste und Dressurseite. Die Auswertung ([auswertung/](auswertung)) kann Gangart, Hand,
+Sensor, Rittliste, Entwicklung je Pferd, Dressur- und Springseite. Es fehlen Gelände, Live und Sicherung. Die Auswertung ([auswertung/](auswertung)) kann Gangart, Hand,
 Takt, Bewegung, Sprünge und Links-/Rechtsgalopp, geprüft nur an künstlichen Ritten.
 
 ## 1. Worum es geht
@@ -117,19 +117,20 @@ Stufe 2 die Volltexte lesen.
 | Seite | Kern |
 |---|---|
 | **Pferde** | neuer Ritt vom Sensor, je Pferd ein Satz und das Muster des letzten Ritts |
+| **Oben auf jedem Ritt** | was auffällt: Wert, üblicher Bereich, was es heißen kann, was man als Nächstes tun kann. Antippen führt zur Stelle; jeder Wert erklärt sich auf Tippen |
 | **Ritt: Dressur** | nach Hand geteilter Verlauf: oben links, unten rechts, Farbe = Gangart. Darunter Gangart × Hand, Takt jedes Tritts, Bewegung, Hinterhand |
-| **Ritt: Springen** | Verlauf mit Sprüngen, Werte gegen das Übliche je Hand, alle Sprünge |
-| **Einzelner Sprung** | Flugbahn über der üblichen, Anritt und Landung je Galoppsprung |
+| **Ritt: Springen** | der Parcours als Reihe von Bögen mit den Galoppsprüngen dazwischen; je Sprung Flug über den anderen, Anritt, Landestoß; alle zusammen gegen das Übliche |
 | **Ritt: Gelände** | Spur nach Tempo, Tempo über Höhenprofil, Zieltempo wählbar |
-| **Verlauf** | ein Wert über Wochen, mit Ereignissen, und was sich gleichzeitig änderte |
+| **Entwicklung** (auf der Pferdeseite) | ein Wert über zwölf Ritte mit üblichem Bereich; später mit Ereignissen wie Hufschmied und Sattel |
 | **Live** | aus der Ferne lesbar, Farbe = Gangart; Dressur zeigt die Zeit je Hand |
 | **Vergleich (Tablet)** | zwei Sprünge oder Ritte übereinander, Video daneben |
 | **Sensor** | koppeln am Kabel, Akku, Speicher, Messstelle |
 
 **Gestaltung:** Der Ritt ist ein Bild, das man wiedererkennt: ein Muster aus
 Balken, deren Farbe die Gangart und deren Höhe die Bewegung zeigt. Es zieht sich
-durch alle Seiten. Hellblau Schritt, Blau Trab, Nachtblau Galopp; Orange
-gehört allein den Sprüngen und Auffälligkeiten. Eine Schrift (Archivo), große
+durch alle Seiten. Graublau Schritt, Blau Trab, Nachtblau Galopp; Orange
+gehört allein den Sprüngen und Auffälligkeiten, Fokus und Links sind blau, Löschen ist rot. Kontrast für
+draußen: Flächen in Diagrammen mindestens 3:1 gegen den Grund. Ein dunkles Aussehen gibt es noch nicht. Eine Schrift (Archivo), große
 Zahlen, 44 px Tippfläche, keine Punktzahl und keine Ampel für „gut geritten“.
 
 ## 5. Vom Sensor zum Satz

@@ -1,7 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { Usual } from '../analysis/insight.ts';
 
-export const GAIT_COLOR = ['#C3CDDD', 'var(--walk)', 'var(--trot)', 'var(--canter)'];
+export const GAIT_COLOR = ['var(--stand)', 'var(--walk)', 'var(--trot)', 'var(--canter)'];
 
 export const clock = (s: number) => { const t = Math.max(0, Math.round(s)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
 export const minutes = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
@@ -32,14 +31,6 @@ export function Pattern({ bars, height = 62 }: { bars: [number, number][]; heigh
   return <svg aria-hidden="true" width="100%" height={height} viewBox={`0 0 350 ${height}`} preserveAspectRatio="none">
     {bars.map(([g, v], i) => { const h = barHeight(v) * height; return <rect key={i} x={i * w} y={(height - h) / 2} width={w - 1.6} height={h} rx="1.5" style={{ fill: GAIT_COLOR[g] }} />; })}
   </svg>;
-}
-
-/** Ein Wert neben seinem üblichen Bereich. Ohne Bereich steht nur der Wert. */
-export function UsualRow({ label, text, value, usual, range, note }: { label: string; text: string; value: number; usual: Usual | null; range: (v: number) => string; note?: string }) {
-  const u = usual, x = u ? Math.max(6, Math.min(110, u.high > u.low ? 33 + ((value - u.low) / (u.high - u.low)) * 50 : 58)) : 0;
-  return <div className="metric"><span style={{ lineHeight: 1.2 }}>{label}</span>
-    {u ? <svg role="img" aria-label={`Üblich ${range(u.low)} bis ${range(u.high)}`} width="100%" height="24" viewBox="0 0 116 24"><rect x="0" y="11" width="116" height="2" fill="#C3CDDD" /><rect x="33" y="6" width="50" height="12" rx="6" fill="var(--usual)" /><circle cx={x} cy="12" r="6.5" strokeWidth="2" stroke="var(--ground)" style={{ fill: note ? 'var(--mark)' : 'var(--ink)' }} /></svg> : <span />}
-    <span><strong style={note ? { color: 'var(--mark-text)' } : undefined}>{text}</strong>{note && <small>{note}</small>}</span></div>;
 }
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

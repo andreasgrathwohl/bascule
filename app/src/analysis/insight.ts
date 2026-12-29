@@ -1,26 +1,49 @@
 // Vergleich mit dem Üblichen und die Sätze dazu. Jeder Satz folgt einer Regel.
-import type { Analysis, Gait } from 'bascule-auswertung';
+import { RHYTHM_LIMITS, type Analysis, type Gait } from 'bascule-auswertung';
 import type { Metrics, Ride } from '../data/types.ts';
 
 export const GAITS = ['walk', 'trot', 'canter'] as const;
 export type Moving = (typeof GAITS)[number];
 export const GAIT_NAME: Record<Gait, string> = { stand: 'Stehen', walk: 'Schritt', trot: 'Trab', canter: 'Galopp' };
 
+export type Certainty = 'gemessen' | 'geschätzt' | 'Hinweis';
 export interface MetricInfo { key: string; label: string; unit: string; digits: number; scale: number; higher: string; lower: string;
   /** Teil des Satzes nach der Gangart, „Trab … als üblich“ */
-  above: string; below: string }
-const info = (key: string, label: string, unit: string, digits: number, scale: number, higher: string, lower: string, above = higher, below = lower): MetricInfo => ({ key, label, unit, digits, scale, higher, lower, above, below });
+  above: string; below: string;
+  certainty: Certainty; what: string; affects: string;
+  /** Was eine Abweichung heißen kann. Nie ein Urteil, höchstens eine Frage an den Ritt. */
+  ifHigher: string; ifLower: string }
 export const METRICS: MetricInfo[] = [
-  info('tempo', 'Takt', '/min', 0, 1, 'schneller', 'langsamer', 'im Takt schneller', 'im Takt langsamer'),
-  info('steady', 'Im Takt', '%', 0, 100, 'gleichmäßiger', 'unregelmäßiger'),
-  info('rise', 'Auf und Ab', 'cm', 1, 100, 'höher', 'flacher'),
-  info('light', 'Fast schwerelos', 's', 2, 1, 'länger', 'kürzer', 'mit längerer Schwebe', 'mit kürzerer Schwebe'),
-  info('symmetry', 'Gleichmaß der Tritte', '%', 0, 100, 'gleichmäßiger', 'ungleicher'),
-  info('nod', 'Nicken im Sprung', '°', 1, 1, 'mehr', 'weniger', 'mit mehr Nicken', 'mit weniger Nicken'),
+  { key: 'tempo', label: 'Tempo der Tritte', unit: '/min', digits: 0, scale: 1, higher: 'schneller', lower: 'langsamer', above: 'im Takt schneller', below: 'im Takt langsamer', certainty: 'gemessen',
+    what: 'Wie viele Tritte, Schritte oder Galoppsprünge das Pferd in einer Minute macht.', affects: 'Eile, Müdigkeit, Versammlung, Verstärkung und der Boden.',
+    ifHigher: 'Kann Eile sein oder mehr Fleiß. Hat es sich hastig angefühlt?', ifLower: 'Kann Ruhe oder Versammlung sein, aber auch Müdigkeit.' },
+  { key: 'steady', label: 'Gleichmäßig', unit: '%', digits: 0, scale: 100, higher: 'gleichmäßiger', lower: 'unregelmäßiger', above: 'gleichmäßiger', below: 'unregelmäßiger', certainty: 'gemessen',
+    what: 'Anteil der Tritte, die höchstens 6 % vom eigenen Takt der Nachbartritte abweichen. Übergänge und Sprünge zählen nicht mit.', affects: 'Stolpern, Scheuen, enge Wendungen, Anlehnung und Boden.',
+    ifHigher: 'Das Pferd hielt seinen Takt länger als sonst.', ifLower: 'Tippe unter „Takt“ auf die Zeiten und sieh nach, wo es passiert ist.' },
+  { key: 'rise', label: 'Auf und Ab', unit: 'cm', digits: 1, scale: 100, higher: 'höher', lower: 'flacher', above: 'höher', below: 'flacher', certainty: 'geschätzt',
+    what: 'Wie weit sich der Rumpf am Gurt bei jedem Tritt hebt und senkt.', affects: 'Schwung, Tempo, Versammlung, Boden und wie fest der Gurt sitzt.',
+    ifHigher: 'Kann mehr Schwung sein oder ein anderer Boden. Vergleich es mit dem Tempo der Tritte.', ifLower: 'Kann weniger Schwung sein, tiefer Boden oder Müdigkeit.' },
+  { key: 'light', label: 'Schwebephase', unit: 's', digits: 2, scale: 1, higher: 'länger', lower: 'kürzer', above: 'mit längerer Schwebe', below: 'mit kürzerer Schwebe', certainty: 'geschätzt',
+    what: 'Zeit je Tritt, in der der Rumpf fast schwerelos ist. Eine Näherung: Die Hufe selbst sieht der Sensor nicht.', affects: 'Schwung und Versammlung, Tempo und Boden.',
+    ifHigher: 'Der Rumpf war länger in der Luft. Das geht oft mit mehr Auf und Ab einher.', ifLower: 'Der Rumpf war kürzer in der Luft als sonst.' },
+  { key: 'symmetry', label: 'Gleichmaß der Tritte', unit: '%', digits: 0, scale: 100, higher: 'gleichmäßiger', lower: 'ungleicher', above: 'gleichmäßiger', below: 'ungleicher', certainty: 'geschätzt',
+    what: 'Wie ähnlich sich die beiden Tritthälften im Trab sind. Welches Bein anders tritt, sagt der Wert nicht.', affects: 'Leichttraben senkt ihn immer. Auch Sitz, Sattel, Boden und das Pferd selbst.',
+    ifHigher: 'Beide Tritthälften waren ähnlicher als sonst. Oft liegt das an mehr Aussitzen.', ifLower: 'Oft liegt es am Leichttraben. Bleibt es über mehrere Ritte, lass das Pferd ansehen.' },
+  { key: 'nod', label: 'Wippen im Galopp', unit: '°', digits: 1, scale: 1, higher: 'mehr', lower: 'weniger', above: 'mit mehr Wippen', below: 'mit weniger Wippen', certainty: 'geschätzt',
+    what: 'Um wie viel Grad der Rumpf in jedem Galoppsprung vorn auf und ab kippt.', affects: 'Versammlung, Tempo, bergauf oder bergab.',
+    ifHigher: 'Der Rumpf kippte stärker als sonst.', ifLower: 'Der Rumpf blieb ruhiger als sonst.' },
 ];
+const STEP = { walk: 'Schritte', trot: 'Tritte', canter: 'Sprünge' };
 
 export const german = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
-export const show = (m: MetricInfo, v: number) => `${german(v * m.scale, m.digits)}${m.unit === '°' ? '' : ' '}${m.unit}`;
+export const show = (m: MetricInfo, v: number, gait?: Moving) => {
+  // Gerechnet wird in ganzen Abläufen; gezählt werden im Sattel Tritte, zwei je Ablauf.
+  if (m.key === 'tempo' && gait) return `${german(v * (gait === 'canter' ? 1 : 2), 0)} ${STEP[gait]}/min`;
+  if (m.key === 'light' && v < 0.01) return 'kaum messbar';
+  return `${german(v * m.scale, m.digits)}${m.unit === '°' ? '' : ' '}${m.unit}`;
+};
+/** Bereich ohne doppelte Einheit: „3,9 bis 4,3 cm“ */
+export const showRange = (m: MetricInfo, u: Usual, gait?: Moving) => { const a = show(m, u.low, gait), b = show(m, u.high, gait); return a === b ? a : m.key === 'light' && u.low < 0.01 ? `bis ${b}` : `${a.replace(/[\s°].*$/, '')} bis ${b}`; };
 
 export function toMetrics(a: Analysis): Metrics {
   const out: Metrics = {};
@@ -51,7 +74,7 @@ export function usual(key: string, before: Ride[]): Usual | null {
  * Kleinster Abstand, ab dem ein Wert auffällt, in Einheiten der Rechnung.
  * Annahmen, bis zwei Sensoren nebeneinander gemessen haben (APP.md §8).
  */
-const MARGIN: Record<string, number> = { tempo: 1.5, steady: 0.03, rise: 0.006, light: 0.015, symmetry: 0.03, nod: 0.7 };
+export const MARGIN: Record<string, number> = { tempo: 1.5, steady: 0.03, rise: 0.006, light: 0.015, symmetry: 0.03, nod: 0.7 };
 
 export interface Finding { gait: Moving; metric: MetricInfo; value: number; usual: Usual; direction: 'higher' | 'lower'; strength: number }
 export function findings(metrics: Metrics, before: Ride[]): Finding[] {
@@ -88,6 +111,15 @@ export function headline(a: Analysis, metrics: Metrics, before: Ride[]): string 
   const worst = GAITS.filter((g) => a.rhythm[g]).sort((x, y) => a.rhythm[x]!.steady - a.rhythm[y]!.steady)[0], s = a.rhythm[worst]!.steady;
   const beat = s >= 0.95 ? 'Gleichmäßig im Takt.' : `Im ${GAIT_NAME[worst]} ${Math.round((1 - s) * 100)} % aus dem Takt.`;
   return `${beat} ${hand ?? ''}`.trim();
+}
+
+/** Takt je Hand, damit links und rechts nebeneinander stehen. Unter 20 Tritten keine Aussage. */
+export function steadyByHand(a: Analysis, gait: Moving): Record<'left' | 'right', number | null> {
+  const share = (hand: 'left' | 'right') => {
+    const own = a.strides.filter((s) => s.gait === gait && s.deviation !== null && a.hands.some((h) => h.value === hand && s.t >= h.from && s.t < h.to));
+    return own.length < 20 ? null : own.filter((s) => Math.abs(s.deviation!) <= RHYTHM_LIMITS.steady).length / own.length;
+  };
+  return { left: share('left'), right: share('right') };
 }
 
 const CODE: Record<Gait, number> = { stand: 0, walk: 1, trot: 2, canter: 3 };

@@ -10,7 +10,22 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Zuletzt gewählter Sensor, damit beim nächsten Mal ein Tipp reicht. */
 const LAST = 'bascule.sensor';
 
+/** Was Handy oder Browser melden, in Worten, mit denen man etwas anfangen kann. */
+export function explain(e: unknown): Error {
+  const m = e instanceof Error ? e.message : String(e), say = (t: string) => new Error(t, { cause: e });
+  if (/not available|not supported|unavailable/i.test(m)) return say('Hier gibt es kein Bluetooth. Nimm die App auf dem Handy oder Tablet.');
+  if (/cancel|no device selected|user gesture/i.test(m)) return say('Kein Sensor ausgewählt.');
+  if (/no device found|not found/i.test(m)) return say('Kein Sensor gefunden. Bewege ihn kurz, damit er aufwacht, und halte das Handy daneben.');
+  if (/denied|permission|unauthori[sz]ed/i.test(m)) return say('Bluetooth ist für diese App nicht erlaubt. Schalte es in den Einstellungen des Handys unter Bascule frei.');
+  if (/not enabled|disabled|powered? ?off/i.test(m)) return say('Bluetooth ist aus. Schalte es ein und versuch es noch einmal.');
+  if (/timeout|timed out/i.test(m)) return say('Der Sensor antwortet nicht. Bewege ihn kurz, damit er aufwacht, und halte das Handy daneben.');
+  return e instanceof Error ? e : new Error(m);
+}
+
 export async function connectBluetooth(choose: boolean): Promise<Link> {
+  try { return await open(choose); } catch (e) { throw explain(e); }
+}
+async function open(choose: boolean): Promise<Link> {
   await BleClient.initialize({ androidNeverForLocation: true });
   await BleClient.setDisplayStrings({ scanning: 'Suche Sensor …', cancel: 'Abbrechen', availableDevices: 'Sensor wählen', noDeviceFound: 'Kein Sensor gefunden' });
   const known = JSON.parse(localStorage.getItem(LAST) ?? 'null') as { id: string; name: string } | null;

@@ -75,11 +75,11 @@ Weiterbearbeiten, Quelle in `gehaeuse/quelle/`.
 
 | | Bascule (Entwurf) | Alogo Move Pro |
 |---|---|---|
-| Maße | **64,2 × 34,2 × 14,4 mm** | 115 × 58 × 26 mm |
+| Maße | **64,2 × 34,2 × 14,7 mm** | 115 × 58 × 26 mm |
 | Gewicht | **ca. 32 g** mit PA12 (berechnet) | 127 g |
 
-Aufteilung: Druckteile 12,5 g, Akku 7 g, GPS 5,6 g, Platine 3,2 g, übrige Teile rund 3,7 g. Die früheren
-37 g galten für PETG; der alte Entwurf hätte in PA12 13,6 g statt 12,5 g gewogen. In PETG wären es jetzt 15,8 g.
+Aufteilung: Druckteile 12,7 g, Akku 7 g, GPS 5,6 g, Platine 3,2 g, übrige Teile rund 3,7 g. Die früheren
+37 g galten für PETG; der alte Entwurf hätte in PA12 13,6 g statt 12,7 g gewogen. In PETG wären es jetzt 15,9 g.
 
 - **Aufbau:** Der Boden zum Pferd trägt Platine, Akku und die Wand mit der USB-Öffnung. Die Schale kommt gerade von oben
   darüber, vier Schrauben 2 × 10 mm von unten. Der vorige Entwurf ließ sich nicht zusammenbauen, weil die USB-Buchse
@@ -88,9 +88,9 @@ Aufteilung: Druckteile 12,5 g, Akku 7 g, GPS 5,6 g, Platine 3,2 g, übrige Teile
 - **Befestigung:** Klettband bis 22 mm Breite in der 0,5 mm tiefen Rinne, außen am Gurt, nie
   zwischen Gurt und Pferd. Das Band bleibt neben der GPS-Antenne.
 - **Druck:** PA12 im Pulverdruck, Wände 1,6 mm.
-- **Belastung (Rechnung):** 150 N von außen auf die Gurtrinne, 40 °C, kurz: Die Decke senkt sich 0,49 mm bei 0,7 mm Luft
-  zum Akku, der alte Entwurf 0,50 mm nach derselben Rechnung. Trifft dieselbe Kraft nur 1 cm², berührt die Decke den
-  Akku, bei beiden. Annahmen stehen in der Gehäuse-Anleitung. Huftritt, Sturz und Dauerlast sind nicht gerechnet.
+- **Belastung (Rechnung):** 150 N von außen auf die Gurtrinne, 40 °C, kurz: Die Decke senkt sich 0,49 mm bei 1,0 mm Luft
+  zum Akku, der alte Entwurf 0,50 mm nach derselben Rechnung. Trifft dieselbe Kraft nur 1 cm²,
+  sind es 0,86 mm; der alte Entwurf hätte den Akku berührt. Annahmen stehen in der Gehäuse-Anleitung. Huftritt, Sturz und Dauerlast sind nicht gerechnet.
 
 ### Offen, bevor bestellt wird
 

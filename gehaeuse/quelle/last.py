@@ -12,7 +12,7 @@ from skfem.models.elasticity import lame_parameters
 import pypardiso
 datei = sys.argv[1]; h = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0; E = float(sys.argv[3]) if len(sys.argv) > 3 else 1250.; stelle = "stelle" in sys.argv
 NU, F, GX = .39, 150., -5.5
-OBEN = 13.6 if "alt" in sys.argv else 13.9     # Grund der Gurtrinne; "alt" = Schale bis Rev. 1
+OBEN, INNEN = (13.6, 11.3) if "alt" in sys.argv else (14.2, 11.6)     # Grund der Gurtrinne; "alt" = Schale bis Rev. 1
 gmsh.initialize(); gmsh.option.setNumber("General.Terminal", 0)
 gmsh.model.occ.importShapes(datei); gmsh.model.occ.synchronize()
 gmsh.option.setNumber("Mesh.MeshSizeMax", h); gmsh.option.setNumber("Mesh.MeshSizeMin", .3); gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 8); gmsh.option.setNumber("Mesh.Algorithm3D", 10)
@@ -39,7 +39,7 @@ sig = 2 * mu * eps + lam * tr_ * np.eye(3)[:, :, None, None]
 s = sig - (sig[0, 0] + sig[1, 1] + sig[2, 2]) / 3 * np.eye(3)[:, :, None, None]
 vm = np.sqrt(1.5 * (s ** 2).sum(axis=(0, 1))).mean(axis=1)
 c = p[u_][m.t.T].mean(axis=1); vol = ib.dx.sum(axis=1); o = np.argsort(-vm); kum = np.cumsum(vol[o])
-uz = ib.get_dofs(m.facets_satisfying(lambda x: (abs(x[2] - 11.3) < .01) & (abs(x[0] + 5.5) < 18) & (abs(x[1]) < 12.5), boundaries_only=True)).all(["u^3"])
+uz = ib.get_dofs(m.facets_satisfying(lambda x: (abs(x[2] - INNEN) < .01) & (abs(x[0] + 5.5) < 18) & (abs(x[1]) < 12.5), boundaries_only=True)).all(["u^3"])
 print(f"{datei}: {m.t.shape[1]} Elemente, {len(x)} Unbekannte, Lastfläche {flaeche:.0f} mm2, E {E:.0f} MPa")
 print(f"  Decke senkt sich zum Akku um {-x[uz].min():.3f} mm")
 print(f"  Vergleichsspannung MPa: Spitze {vm[o[0]]:.1f} bei {np.round(c[o[0]], 1)}, ohne die höchsten 1 mm3: {vm[o[np.searchsorted(kum, 1)]]:.1f}, ohne die höchsten 10 mm3: {vm[o[np.searchsorted(kum, 10)]]:.1f}")

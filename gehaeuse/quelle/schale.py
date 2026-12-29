@@ -8,10 +8,10 @@ import math
 import os
 import sys
 import cadquery as cq
-WAND, H, DECKE, GURT, GX = 1.6, 14.4, 1.8, 22, -5.5
+WAND, H, DECKE, GURT, GX = 1.6, 14.7, 1.8, 22, -5.5
 IL, IB = 61, 31                 # Innenraum
 L, B = IL + 2 * WAND, IB + 2 * WAND
-AKKUDECKE = 11.3                # Unterseite der Decke über dem Akku (Akku bis 10,6)
+AKKUDECKE = 11.6                # Unterseite der Decke über dem Akku (Akku bis 10,6): 1 mm, damit auch ein Stoß auf 1 cm² ihn nicht erreicht
 FASE, RINNE, BALKEN = 1.4, .5, 4     # Rinnentiefe; so weit reicht die dicke Decke neben der Rinne: beides aus last.py
 BODEN, SPALT, PLATINE_Z, SAEULE = 1.6, .2, 4.4, 5.6
 DX, DY = 26.9, 11.9             # Schrauben

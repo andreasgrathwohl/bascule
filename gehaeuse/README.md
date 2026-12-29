@@ -1,6 +1,6 @@
 # Gehäuse
 
-Dichtes Gehäuse für die Platine Rev. 1, **64,2 × 34,2 × 14,4 mm**. Noch nie gedruckt oder zusammengebaut.
+Dichtes Gehäuse für die Platine Rev. 1, **64,2 × 34,2 × 14,7 mm**. Noch nie gedruckt oder zusammengebaut.
 Geprüft ist es nur am Rechner.
 
 | Datei | Teil |
@@ -44,10 +44,11 @@ Zum Öffnen die Fuge aufschneiden; die Keile halten die Platine, bis sie herausg
 
 ## Akku
 
-- Die Schale darf nie auf den Akku drücken. Über einem 5 mm dicken Akku bleiben 0,7 mm Luft. Ist der Akku dicker, passt er nicht.
+- Die Schale darf nie auf den Akku drücken. Über einem 5 mm dicken Akku bleibt 1 mm Luft. Ist der Akku dicker, passt er nicht.
 - Diese Luft ist auch der Platz, wenn der Akku mit der Zeit dicker wird. Lässt sich das Gehäuse nicht mehr
   leicht schließen oder wölbt es sich, das Gerät nicht mehr laden oder tragen.
-- Ein Stoß auf eine kleine Stelle (etwa ein Huf) kann die Decke trotzdem bis auf den Akku drücken, siehe Belastung.
+- Ein harter Schlag (etwa ein Huf) kann die Decke trotzdem bis auf den Akku drücken, siehe Belastung. Danach das Gerät öffnen und
+  den Akku ansehen, bevor du es wieder lädst.
 
 ## Dichtung
 
@@ -62,13 +63,15 @@ Wasser durchlassen; wenn der Tauchtest das zeigt, das Teil versiegeln.
 
 | | alt (Wand 2,0 mm) | neu (Wand 1,6 mm) |
 |---|---|---|
-| Decke senkt sich zum Akku (Luft: 0,7 mm) | 0,50 mm | 0,49 mm |
-| Höchste Spannung ohne kleinste Ecken | 7,7 MPa | 7,7 MPa |
+| Luft zwischen Decke und Akku | 0,7 mm | 1,0 mm |
+| Decke senkt sich zum Akku | 0,50 mm | 0,49 mm |
+| Höchste Spannung ohne kleinste Ecken | 7,7 MPa | 6,9 MPa |
 | Dieselbe Kraft auf nur 10 × 10 mm | 0,94 mm | 0,86 mm |
 
 Annahmen: PA12 bei 40 °C mit 1.250 MPa Steifigkeit, kurz belastet, Schale allein ohne Hilfe von Boden, Schrauben und
 Kleber. Steifigkeit und Festigkeit sind angenommen, nicht gemessen. Dünner geht die Wand nur, weil die Gurtrinne jetzt 0,5 statt
-0,8 mm tief ist und die Decke daneben dick bleibt. In der letzten Zeile **berührt die Decke den Akku**, alt wie neu.
+0,8 mm tief ist und die Decke daneben dick bleibt. In der letzten Zeile hätte die alte Decke den Akku berührt; jetzt
+bleiben 0,14 mm. Ab etwa 170 N auf 1 cm² berührt sie ihn.
 Dauerlast, Stürze und Tritte sind nicht gerechnet.
 
 ## Dateien neu erzeugen

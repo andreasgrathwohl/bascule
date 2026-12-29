@@ -26,6 +26,19 @@ Protokoll wie die Firmware und liefert 22 künstliche Ritte aus Dressur, Springe
   Vibration (`voice.ts`), laufendes Training (`session.ts`).
 - `src/ui`: Seiten. `src/demo`: Beispielsensor.
 
+## Apple Watch
+
+Liegt in `ios/uhr` und ist **noch nicht fest eingebaut**, damit ein Fehler darin die iPhone-App nicht
+aufhält. Die Uhr zeigt Gangart und Restzeit, tippt bei jedem Wechsel ans Handgelenk und zählt auch ohne
+Verbindung weiter; Pause und Überspringen gehen nur mit Verbindung. Ablauf: Training auf dem iPhone
+starten, dann Bascule auf der Uhr öffnen. Mit gesenktem Arm bleibt sie höchstens eine Stunde wach.
+
+- Einbauen auf einem Mac: `gem install xcodeproj`, dann `ruby app/ios/uhr/einbauen.rb`. Danach das Schema
+  „App“ bauen. Die Uhr braucht watchOS 10 und eine eigene Kennung `app.bascule.pferd.watchkitapp`.
+- Ablauf prüfen, auch ohne Mac: erste Zeile in `ios/uhr/pruefen.swift`.
+- Der Auftrag „uhr“ in `.github/workflows/ios.yml` baut sie probeweise. Ist er einmal grün, das Ergebnis
+  des Skripts einchecken und den Ordner `ios/uhr` samt Auftrag entfernen.
+
 ## Noch offen
 
 - **Bluetooth ist mit echtem Sensor ungetestet**, ebenso die App auf jedem echten Gerät.
@@ -34,6 +47,7 @@ Protokoll wie die Firmware und liefert 22 künstliche Ritte aus Dressur, Springe
   Hunderte MB sind nur im Browser geprüft, nicht auf einem Handy.
 - Stimme, Vibration und Mitteilungen im Training sind auf keinem echten Handy geprüft. Tempo live
   braucht die Firmware ab dem Stand mit Tempo in „Zustand“.
+- Die Uhr-App ist weder in Xcode gebaut noch auf einer Uhr gelaufen.
 - Ereignisse in der Entwicklung (Hufschmied, Sattel).
 - Schwellen für „als üblich“ sind Annahmen (`MARGIN` in `insight.ts`).
 - App-Symbol ist noch das von Capacitor.

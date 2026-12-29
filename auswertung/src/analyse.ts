@@ -10,7 +10,7 @@ import type { Analysis, RawRide } from './types.ts';
 export type * from './types.ts';
 
 /** Fassung der Rechenwege. Verglichen werden nur Ritte derselben Fassung. */
-export const ANALYSIS_VERSION = 3;
+export const ANALYSIS_VERSION = 4;
 
 export const LEVEL_S = 5;
 

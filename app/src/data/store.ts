@@ -2,6 +2,7 @@ import { ANALYSIS_VERSION, LEVEL_S, type Analysis } from 'bascule-auswertung';
 import { useSyncExternalStore } from 'react';
 import { analyseFile, makeExamples } from '../analysis/client.ts';
 import { comparable, headline, pattern, toMetrics } from '../analysis/insight.ts';
+import { jumpHeadline, jumpMetrics } from '../analysis/jumps.ts';
 import { DemoDevice } from '../demo/device.ts';
 import { connectBluetooth } from '../sensor/bluetooth.ts';
 import { FLAG, Sensor, type Sport, type Status, type StoredRide } from '../sensor/protocol.ts';
@@ -73,7 +74,7 @@ async function analysePending() {
         // Die Seite nur aus einem Ritt lernen, in dem beide Hände galoppiert wurden.
         const c = analysis.table.canter;
         if (horse && !horse.leadReference && analysis.leadReference && c.left > 20 && c.right > 20) set({ horses: state.horses.map((h) => (h.id === horse.id ? { ...h, leadReference: analysis.leadReference! } : h)) });
-        const metrics = toMetrics(analysis);
+        const metrics = { ...toMetrics(analysis), ...jumpMetrics(analysis) };
         patchRide(ride.id, { state: 'ready', version: ANALYSIS_VERSION, metrics, pattern: pattern(analysis, 48, LEVEL_S), seconds: Math.round(analysis.duration), start: ride.start || Math.round(startMs) });
         refreshHeadline(ride.id, analysis);
       } catch (e) { console.error(e); patchRide(ride.id, { state: 'failed', headline: message(e) }); }
@@ -84,7 +85,7 @@ async function analysePending() {
 
 function refreshHeadline(id: string, a: Analysis) {
   const ride = state.rides.find((r) => r.id === id);
-  if (ride?.metrics) patchRide(id, { headline: headline(a, ride.metrics, comparable(ride, state.rides)) });
+  if (ride?.metrics) patchRide(id, { headline: (ride.sport === 2 ? jumpHeadline : headline)(a, ride.metrics, comparable(ride, state.rides)) });
 }
 
 export async function loadAnalysis(id: string): Promise<Analysis | null> {

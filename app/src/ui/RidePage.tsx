@@ -5,7 +5,8 @@ import { changeRide, loadAnalysis, removeRide, retry, type State } from '../data
 import type { Ride } from '../data/types.ts';
 import type { Sport } from '../sensor/protocol.ts';
 import { said } from './HorsesPage.tsx';
-import { Back, barHeight, clock, day, GAIT_COLOR, Segments, Sheet, time } from './parts.tsx';
+import { Back, barHeight, clock, day, GAIT_COLOR, Segments, Sheet, time, UsualRow } from './parts.tsx';
+import { Jumps, JumpValues } from './JumpReport.tsx';
 import { go } from './route.ts';
 
 const HAND = { left: 'linke Hand', right: 'rechte Hand', straight: 'gerade' };
@@ -44,17 +45,19 @@ function Report({ a, ride, all }: { a: Analysis; ride: Ride; all: Ride[] }) {
   const [at, setAt] = useState(() => Math.round(a.duration / 3));
   const present = GAITS.filter((g) => a.rhythm[g]);
   const before = useMemo(() => comparable(ride, all), [ride, all]);
-  const [gait, setGait] = useState<Moving>(() => findings(ride.metrics ?? {}, comparable(ride, all))[0]?.gait ?? (present.includes('trot') ? 'trot' : present[0] ?? 'trot'));
+  const [gait, setGait] = useState<Moving>(() => findings(ride.metrics ?? {}, comparable(ride, all))[0]?.gait ?? (ride.sport !== 1 && present.includes('canter') ? 'canter' : present.includes('trot') ? 'trot' : present[0] ?? 'trot'));
   return <div className="columns">
     <div>
       <Timeline a={a} at={at} setAt={setAt} />
-      <Hands a={a} />
-      {ride.sport !== 1 && <p className="section small muted">Hier steht, was alle Sportarten gemeinsam haben{a.jumps.length ? `, dazu ${a.jumps.length} erkannte ${a.jumps.length === 1 ? 'Sprung' : 'Sprünge'} im Verlauf` : ''}. Die eigene Auswertung für {ride.sport === 2 ? 'Springen' : 'Gelände'} fehlt noch.</p>}
+      {ride.sport === 2 ? <Jumps a={a} at={at} setAt={setAt} /> : <Hands a={a} />}
+      {ride.sport === 3 && <p className="section small muted">Hier steht, was alle Sportarten gemeinsam haben{a.jumps.length ? `, dazu ${a.jumps.length} erkannte ${a.jumps.length === 1 ? 'Sprung' : 'Sprünge'} im Verlauf` : ''}. Die eigene Auswertung für Gelände fehlt noch.</p>}
     </div>
-    {present.length > 0 && <div>
+    {(present.length > 0 || ride.sport === 2) && <div>
+      {ride.sport === 2 && <><div className="wide-top" /><JumpValues a={a} ride={ride} before={before} /><Hands a={a} /></>}
+      {present.length > 0 && <>
       <div className="section wide-top"><Segments label="Gangart" options={present.map((g) => [g, GAIT_NAME[g]])} value={gait} onPick={setGait} /></div>
       <Beat a={a} gait={gait} jump={setAt} />
-      <Values ride={ride} gait={gait} before={before} />
+      <Values ride={ride} gait={gait} before={before} /></>}
     </div>}
   </div>;
 }
@@ -124,11 +127,8 @@ function Values({ ride, gait, before }: { ride: Ride; gait: Moving; before: Ride
   const rows = METRICS.filter((i) => m[`${gait}.${i.key}`] !== undefined), some = rows.some((i) => usual(`${gait}.${i.key}`, before)), left = COMPARE.least - before.length;
   return <section className="section"><h2>Bewegung im {GAIT_NAME[gait]}</h2>
     <div style={{ marginTop: 4 }}>{rows.map((i) => {
-      const v = m[`${gait}.${i.key}`], u = usual(`${gait}.${i.key}`, before), f = found.find((x) => x.metric.key === i.key);
-      const x = u ? Math.max(6, Math.min(110, u.high > u.low ? 33 + ((v - u.low) / (u.high - u.low)) * 50 : 58)) : 0;
-      return <div className="metric" key={i.key}><span style={{ lineHeight: 1.2 }}>{i.label}</span>
-        {u ? <svg role="img" aria-label={`Üblich ${show(i, u.low)} bis ${show(i, u.high)}`} width="100%" height="24" viewBox="0 0 116 24"><rect x="0" y="11" width="116" height="2" fill="#C3CDDD" /><rect x="33" y="6" width="50" height="12" rx="6" fill="var(--usual)" /><circle cx={x} cy="12" r="6.5" strokeWidth="2" stroke="var(--ground)" style={{ fill: f ? 'var(--mark)' : 'var(--ink)' }} /></svg> : <span />}
-        <span><strong style={f ? { color: 'var(--mark-text)' } : undefined}>{show(i, v)}</strong>{f && <small>{i[f.direction]} als üblich</small>}</span></div>;
+      const v = m[`${gait}.${i.key}`], f = found.find((x) => x.metric.key === i.key);
+      return <UsualRow key={i.key} label={i.label} text={show(i, v)} value={v} usual={usual(`${gait}.${i.key}`, before)} range={(q) => show(i, q)} note={f && `${i[f.direction]} als üblich`} />;
     })}</div>
     <p className="small muted" style={{ marginTop: 10 }}>{some ? `Blaues Feld: üblicher Bereich aus den letzten ${Math.min(before.length, COMPARE.rides)} vergleichbaren Ritten.` : ride.horse && left > 0 ? `Noch ${left} ${left === 1 ? 'Ritt' : 'Ritte'} bis zum Vergleich mit dem Üblichen.` : 'Noch kein Vergleich mit dem Üblichen.'} Die Rechnung ist noch an keinem echten Pferd geprüft.</p>
   </section>;

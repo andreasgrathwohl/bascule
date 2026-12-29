@@ -3,7 +3,8 @@ import { decode, readPage, toRaw } from 'bascule-auswertung/recording';
 import { expect, test } from 'vitest';
 import { comparable, findings, headline, toMetrics, usual } from '../src/analysis/insight.ts';
 import type { Ride } from '../src/data/types.ts';
-import { exampleRides } from '../src/demo/rides.ts';
+import { jumpFindings, jumpHeadline, jumpMetrics, lastStride } from '../src/analysis/jumps.ts';
+import { dressage, jumping } from '../src/demo/rides.ts';
 
 const ride = (n: number, metrics: Record<string, number>, x: Partial<Ride> = {}): Ride => ({ id: `r${n}`, number: n, pages: 1, start: n * 1000, seconds: 60, sport: 1, horse: 'a', state: 'ready', version: ANALYSIS_VERSION, metrics, ...x });
 
@@ -30,7 +31,7 @@ test('knapp daneben fällt nicht auf, deutlich daneben schon', () => {
 
 test('Beispielritte: die ersten unauffällig, der letzte mit höherem Trab und mehr links', () => {
   const done: Ride[] = [];
-  const said = exampleRides(1_798_000_000_000).map((d) => {
+  const said = dressage(1_798_000_000_000).map((d) => {
     const a = analyse(toRaw(decode(d.pages.map((p) => readPage(p)!)))), m = toMetrics(a), r = ride(d.id, m, { start: d.startUnix * 1000 });
     const h = headline(a, m, comparable(r, done));
     done.push(r);
@@ -39,3 +40,22 @@ test('Beispielritte: die ersten unauffällig, der letzte mit höherem Trab und m
   for (const h of said.slice(0, 7)) expect(h).not.toContain('üblich');
   expect(said[7]).toBe('Trab höher als üblich. Links mehr als doppelt so lange wie rechts.');
 }, 40_000);
+
+test('Springritte: acht Sprünge erkannt, der letzte Ritt fällt mit der Flugzeit auf', () => {
+  const done: Ride[] = [];
+  const out = jumping(1_798_000_000_000).map((d) => {
+    const a = analyse(toRaw(decode(d.pages.map((p) => readPage(p)!)))), m = jumpMetrics(a), r = ride(d.id, m, { sport: 2, start: d.startUnix * 1000 });
+    const before = comparable(r, done), v = { m, found: jumpFindings(m, before).map((f) => f.metric.key), said: jumpHeadline(a, m, before) };
+    done.push(r);
+    return v;
+  });
+  for (const v of out) { expect(v.m['jump.count']).toBe(8); expect(v.said).toMatch(/^8 Sprünge/); }
+  for (const v of out.slice(0, 6)) expect(v.found).toEqual([]);
+  expect(out[6].found).toContain('air');
+}, 40_000);
+
+test('letzter Galoppsprung zählt gegen die davor, nie mit zu wenig Sprüngen', () => {
+  const j = (approach: number[]) => ({ takeoff: 1, landing: 2, airTime: 1, height: 1, width: null, landingG: 2, approach, stridesSinceLast: null });
+  expect(lastStride(j([0.6, 0.6, 0.54]))).toBeCloseTo(-0.1);
+  expect(lastStride(j([0.6, 0.6]))).toBeNull();
+});

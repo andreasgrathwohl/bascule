@@ -20,37 +20,46 @@ async function walk(name, viewport) {
   await page.getByText('Leg zuerst ein Pferd an').waitFor(); await shot('1-leer');
   await page.getByRole('link', { name: 'Sensor', exact: true }).click(); await shot('2-sensor');
   await page.getByRole('button', { name: 'Beispielsensor verbinden' }).click();
-  await page.getByText('8 neue Ritte').waitFor({ timeout: 60000 });
+  await page.getByText('15 neue Ritte').waitFor({ timeout: 60000 });
   await page.getByLabel('Pferd für Ritt 8').selectOption('+');
   await page.getByLabel('Name').fill('Luna');
   await page.getByRole('button', { name: 'Anlegen' }).click();
   assert.equal(await page.getByLabel('Pferd für Ritt 1', { exact: true }).locator('option:checked').innerText(), 'Luna');
   await shot('3-verbunden');
   await page.getByRole('button', { name: 'Übertragen und auswerten' }).click();
-  await page.getByText('Ritt 2 von 8').waitFor({ timeout: 60000 }); await shot("4-uebertragen");
+  await page.getByText('Ritt 2 von 15').waitFor({ timeout: 60000 }); await shot("4-uebertragen");
   // Anhalten und fortsetzen
   await page.getByRole('button', { name: 'Anhalten' }).click();
-  await page.getByText('7 neue Ritte').waitFor();
+  await page.getByText('14 neue Ritte').waitFor();
   await page.getByRole('button', { name: 'Übertragen und auswerten' }).click();
   await page.getByText('Alles übertragen').waitFor({ timeout: 90000 }); await fits('Sensor');
   await page.getByRole('link', { name: 'Pferde', exact: true }).click();
-  await page.locator('a.card', { hasText: 'Luna' }).getByText('Trab höher als üblich').waitFor({ timeout: 30000 }); await shot("5-pferde"); await fits('Pferde');
-  await page.locator('a.card', { hasText: 'Luna' }).click(); await page.getByText('8 Ritte').waitFor(); await shot('6-pferd');
-  assert.equal(await page.locator('a.card').count(), 8);
-  await page.locator('a.card').first().click();
+  await page.locator('a.card', { hasText: 'Luna' }).getByText('Trab höher als üblich').waitFor({ timeout: 60000 });
+  await page.locator('p', { hasText: 'Wird ausgewertet' }).waitFor({ state: 'detached' }); await shot("5-pferde"); await fits('Pferde');
+  await page.locator('a.card', { hasText: 'Luna' }).click(); await page.getByText('15 Ritte').waitFor(); await shot('6-pferd');
+  assert.equal(await page.locator('a.card').count(), 15);
+  await page.locator('a.card', { hasText: 'Trab höher als üblich' }).click();
   await page.getByRole('heading', { name: 'Gangart und Hand' }).waitFor(); await shot('7-ritt'); await fits('Ritt');
   await page.getByText('höher als üblich', { exact: true }).waitFor();
-  const small = await page.$$eval('button, a, select, input', (l) => l.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.textContent || e.tagName));
-  assert.deepEqual(small, [], `${name}: zu kleine Tippflächen`);
+  const tiny = () => page.$$eval('button, a, select, input', (l) => l.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.textContent || e.tagName));
+  assert.deepEqual(await tiny(), [], `${name}: zu kleine Tippflächen`);
   await page.reload();
   await page.getByRole('heading', { name: 'Gangart und Hand' }).waitFor(); // gespeichert
   await page.getByRole('button', { name: 'Springen' }).click();
-  await page.getByText('Auswertung für Springen fehlt noch').waitFor();
+  await page.getByText('keinen Sprung erkannt').waitFor(); // Dressurritt als Springen angesehen
   await page.getByRole('button', { name: 'Dressur' }).click();
   await page.getByRole('button', { name: 'Ändern' }).click(); await shot('8-aendern');
   await page.getByRole('button', { name: 'Ritt löschen' }).click();
   await page.getByRole('button', { name: 'Endgültig löschen' }).click();
-  await page.getByText('7 Ritte').waitFor();
+  await page.getByText('14 Ritte').waitFor();
+  // Springritt
+  await page.locator('a.card', { hasText: '8 Sprünge' }).first().click();
+  await page.getByRole('heading', { name: 'Alle Sprünge' }).waitFor();
+  assert.equal(await page.locator('.strip button').count(), 8);
+  await page.getByRole('button', { name: /^Sprung 3,/ }).click();
+  await page.getByRole('heading', { name: 'Sprung 3', exact: true }).waitFor(); await shot('9-springen'); await fits('Springen');
+  await page.getByText('5 Galoppsprünge seit dem Hindernis davor').waitFor();
+  assert.deepEqual(await tiny(), [], `${name}: zu kleine Tippflächen im Springen`);
   assert.deepEqual(errors, []);
   console.log(`ok ${name}`);
 }

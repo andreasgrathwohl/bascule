@@ -91,3 +91,17 @@ dialog form, dialog .body { padding: 20px 20px calc(20px + env(safe-area-inset-b
   dialog { margin: auto; border-radius: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.strip { display: flex; gap: 6px; overflow-x: auto; margin: 10px -20px 14px; padding: 4px 20px; scrollbar-width: none; position: relative; }
+.strip::-webkit-scrollbar { display: none; }
+.strip button { flex: 1 0 44px; max-width: 72px; height: 144px; border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; border-radius: 10px; }
+.strip i { width: 24px; border-radius: 6px 6px 0 0; background: var(--canter); }
+.strip .num { font-weight: 700; font-stretch: 88%; }
+.strip button[aria-pressed='true'] { background: var(--paper); }
+.strip button[aria-pressed='true'] i { background: var(--mark); }
+.strip button[aria-pressed='true'] .num { color: var(--mark-text); }
+h3 { margin: 0; font-size: 18px; font-weight: 700; font-stretch: 88%; }
+.panel { border-radius: 14px; padding: 16px; }
+.tick { font-size: 12px; fill: var(--muted); }
+.tick.mark { fill: var(--mark-text); font-weight: 700; }
+ul.plain { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }

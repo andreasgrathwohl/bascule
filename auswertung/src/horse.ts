@@ -1,6 +1,6 @@
 // Künstliches Pferd mit bekannter Lösung. Prüft die Rechnung, NICHT, ob ein
 // echtes Pferd sich so bewegt: Das zeigt erst ein Ritt mit Video.
-import type { Gait, Hand, RawRide } from '../src/types.ts';
+import type { Gait, Hand, RawRide } from './types.ts';
 
 /** turn: Grad/s auf dem Bogen (+ = links). arena: Bahn mit Ecken statt Zirkel. */
 export interface Part { gait: Gait; s: number; hand: Hand; hz?: number; amp?: number; turn?: number; arena?: boolean; lead?: 'left' | 'right';
@@ -31,14 +31,14 @@ export function ride(parts: Part[], o: Options = {}): RawRide & { truth: Truth[]
   const q = [gauss(), gauss(), gauss(), gauss()], ql = Math.hypot(...q), [w, x, y, z] = q.map((v) => v / ql);
   const R = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]];
   const turnTo = (v: number[]) => R.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
-  const raw = { rate: RATE, index: [] as number[], acc: [] as number[][], gyro: [] as number[][], truth: [] as Truth[] };
+  const raw = { rate: RATE, index: [] as number[], acc: [] as number[], gyro: [] as number[], truth: [] as Truth[] };
   let i = 0, phase = 0, drift = 0, now = 0;
   const emit = (acc: number[], gyro: number[]) => {
     const t = i / RATE, n = o.noise ?? 0.03;
     if ((o.gaps ?? []).some(([f, e]) => t >= f && t < e)) return;
     raw.index.push(i);
-    raw.acc.push(turnTo(acc.map((v) => v + n * gauss())).map((v) => Math.max(-16, Math.min(16, v))));
-    raw.gyro.push(turnTo(gyro.map((v) => v + gauss())).map((v) => v + (o.bias ?? 0)));
+    raw.acc.push(...turnTo(acc.map((v) => v + n * gauss())).map((v) => Math.max(-16, Math.min(16, v))));
+    raw.gyro.push(...turnTo(gyro.map((v) => v + gauss())).map((v) => v + (o.bias ?? 0)));
   };
   /**
    * Sprung ab dem tiefsten Punkt des Galoppsprungs: abdrücken, fliegen, auffangen.

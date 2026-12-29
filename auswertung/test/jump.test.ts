@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { analyse } from '../src/analyse.ts';
-import { ride, trueRise } from './horse.ts';
+import { ride, trueRise } from '../src/horse.ts';
 
 const near = (got: number, want: number, tol: number, what: string) => assert.ok(Math.abs(got - want) <= tol, `${what}: ${got.toFixed(3)} statt ${want.toFixed(3)} ± ${tol}`);
 

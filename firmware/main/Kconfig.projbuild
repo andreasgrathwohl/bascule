@@ -10,6 +10,13 @@ menu "Bascule"
         int "Dauer des simulierten Ritts in Sekunden"
         depends on BSC_SIMULATION
         default 60
+    config BSC_DEVBOARD
+        bool "Entwicklungsboard ESP32-S3-DevKitC-1 mit Einzelmodulen"
+        depends on !BSC_SIMULATION
+        default n
+        help
+            Andere Pins für den Speicher und keine Akkumessung. Verdrahtung:
+            docs/ENTWICKLUNGSBOARD.md.
     config BSC_BLE
         bool "Bluetooth"
         default y

@@ -1,0 +1,25 @@
+import { useStore } from '../data/store.ts';
+import { HorsePage, HorsesPage } from './HorsesPage.tsx';
+import { Icon } from './parts.tsx';
+import { RidePage } from './RidePage.tsx';
+import { useRoute } from './route.ts';
+import { SensorPage } from './SensorPage.tsx';
+
+export function App() {
+  const s = useStore(), [page = '', id = ''] = useRoute();
+  let view;
+  if (!s.loaded) view = <main>{s.error ? null : <p className="section muted">Lädt …</p>}</main>;
+  else if (page === 'sensor') view = <SensorPage s={s} />;
+  else if (page === 'pferd') view = <HorsePage key={id} s={s} id={id} />;
+  else if (page === 'ritt') view = <RidePage key={id} s={s} id={id} />;
+  else view = <HorsesPage s={s} />;
+  const tab = (to: string, label: string, on: boolean, d: string) => <a href={to} aria-current={on ? 'page' : undefined}><Icon d={d} width={on ? 2.4 : 1.8} />{label}</a>;
+  return <div className="app">
+    {s.error && <p className="notice" role="alert">{s.error}</p>}
+    {view}
+    <nav className="nav" aria-label="Hauptbereiche"><div>
+      {tab('#/', 'Pferde', page !== 'sensor', 'M4 20V9l8-5 8 5v11M9 20v-6h6v6')}
+      {tab('#/sensor', 'Sensor', page === 'sensor', 'M12 12h.01M8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14')}
+    </div></nav>
+  </div>;
+}

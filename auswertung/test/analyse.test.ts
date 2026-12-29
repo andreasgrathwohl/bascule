@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { analyse, type Span } from '../src/analyse.ts';
-import { ride, type Part } from './horse.ts';
+import { ride, type Part } from '../src/horse.ts';
 
 const near = (got: number, want: number, tol: number, what: string) => assert.ok(Math.abs(got - want) <= tol, `${what}: ${got.toFixed(2)} statt ${want} ± ${tol}`);
 /** Anteil der Zeit, in der Ergebnis und Vorgabe übereinstimmen */

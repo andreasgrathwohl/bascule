@@ -70,7 +70,7 @@ function peak(raw: RawRide, s: Signal, from: number, to: number, after: number):
   const first = raw.index[0], idx = (t: number) => first + t * raw.rate;
   let lo = 0, hi = raw.index.length;
   while (lo < hi) { const m = (lo + hi) >> 1; if (raw.index[m] < idx(Math.max(from, after - 0.05))) lo = m + 1; else hi = m; }
-  for (let k = lo; k < raw.index.length && raw.index[k] < idx(to); k++) best = Math.max(best, Math.hypot(raw.acc[k][0], raw.acc[k][1], raw.acc[k][2]));
+  for (let k = lo; k < raw.index.length && raw.index[k] < idx(to); k++) best = Math.max(best, Math.hypot(raw.acc[3 * k], raw.acc[3 * k + 1], raw.acc[3 * k + 2]));
   for (const h of raw.high ?? []) if (h.index >= idx(after - 0.05) && h.index < idx(to)) best = Math.max(best, Math.hypot(h.g[0], h.g[1], h.g[2]));
   return s.n ? best : 0;
 }

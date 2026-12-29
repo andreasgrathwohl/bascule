@@ -7,7 +7,7 @@ export const RHYTHM_LIMITS = {
   /** Verglichen wird mit so vielen Tritten davor und danach */
   neighbours: 5,
   /** So nah an Übergang oder Sprung wird der Takt nicht bewertet: Dort darf er sich ändern */
-  apartS: 1.5,
+  apartS: 2.5,
 };
 
 export const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };

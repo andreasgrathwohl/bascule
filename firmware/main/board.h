@@ -1,6 +1,7 @@
 // Pinbelegung der Platine. Vorschlag für den Schaltplan, dort endgültig.
 // Frei gelassen: 0, 3, 45, 46 (Startverhalten) und 19, 20 (USB).
 #pragma once
+#include "sdkconfig.h"
 
 // Bewegungssensor LSM6DSV80X, eigener Bus: Der Flash darf ihn nie ausbremsen.
 #define PIN_IMU_SCK 12
@@ -9,6 +10,15 @@
 #define PIN_IMU_CS 10
 #define PIN_IMU_INT1 7 // unter 22, damit er aus dem Tiefschlaf wecken kann
 
+#if CONFIG_BSC_DEVBOARD
+// DevKitC-1: 33 und 34 fehlen an den Leisten, 35 bis 37 belegt dort das PSRAM.
+#define PIN_NAND_SCK 39
+#define PIN_NAND_MOSI 40
+#define PIN_NAND_MISO 41
+#define PIN_NAND_CS 42
+#define PIN_NAND_WP 1
+#define PIN_NAND_HOLD 2
+#else
 // Speicher W25N04KV
 #define PIN_NAND_SCK 36
 #define PIN_NAND_MOSI 35
@@ -16,6 +26,7 @@
 #define PIN_NAND_CS 34
 #define PIN_NAND_WP 33
 #define PIN_NAND_HOLD 38
+#endif
 
 // GPS SAM-M10Q
 #define PIN_GNSS_TX 17 // zum GPS

@@ -6,10 +6,10 @@ export interface RawRide {
   /** Proben je Sekunde */
   rate: number;
   index: ArrayLike<number>;
-  /** g, Achsen des Sensors, je Probe [x, y, z] */
-  acc: ArrayLike<ArrayLike<number>>;
+  /** g, Achsen des Sensors, je Probe x, y, z hintereinander */
+  acc: ArrayLike<number>;
   /** Grad je Sekunde */
-  gyro: ArrayLike<ArrayLike<number>>;
+  gyro: ArrayLike<number>;
   /** ±80-g-Kanal um Stöße, falls vorhanden */
   high?: { index: number; g: ArrayLike<number> }[];
   /** Tempo aus dem GPS in m/s, t in Sekunden ab der ersten Probe */
@@ -87,4 +87,6 @@ export interface Analysis {
   /** Sekunden, in denen Fuß und Hand nicht zusammenpassen: Außen- oder falscher Galopp */
   counterCanter: number;
   leadReference: LeadReference | null;
+  /** Stärke des Auf und Ab in g, ein Wert je LEVEL_S Sekunden. null = keine Daten */
+  level: (number | null)[];
 }

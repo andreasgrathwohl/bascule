@@ -9,7 +9,7 @@
 #include "esp_sleep.h"
 #include "sdkconfig.h"
 
-#if !CONFIG_BSC_SIMULATION
+#if !CONFIG_BSC_SIMULATION && !CONFIG_BSC_DEVBOARD
 static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_cali;
 #endif
@@ -17,12 +17,14 @@ static adc_cali_handle_t s_cali;
 void power_init(void)
 {
 #if !CONFIG_BSC_SIMULATION
+#if !CONFIG_BSC_DEVBOARD
     const adc_oneshot_unit_init_cfg_t unit = {.unit_id = ADC_UNIT_1};
     ESP_ERROR_CHECK(adc_oneshot_new_unit(&unit, &s_adc));
     const adc_oneshot_chan_cfg_t chan = {.atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT};
     ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc, ADC_CHANNEL_3, &chan)); // GPIO 4
     const adc_cali_curve_fitting_config_t cali = {.unit_id = ADC_UNIT_1, .chan = ADC_CHANNEL_3, .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT};
     ESP_ERROR_CHECK(adc_cali_create_scheme_curve_fitting(&cali, &s_cali));
+#endif
     const gpio_config_t usb = {.pin_bit_mask = 1ULL << PIN_USB_SENSE, .mode = GPIO_MODE_INPUT, .pull_down_en = GPIO_PULLDOWN_ENABLE};
     ESP_ERROR_CHECK(gpio_config(&usb));
     const ledc_timer_config_t t = {.speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = LEDC_TIMER_10_BIT, .freq_hz = 1000, .clk_cfg = LEDC_AUTO_CLK};
@@ -34,8 +36,8 @@ void power_init(void)
 
 uint16_t power_battery_mv(void)
 {
-#if CONFIG_BSC_SIMULATION
-    return 3950;
+#if CONFIG_BSC_SIMULATION || CONFIG_BSC_DEVBOARD
+    return 3950; // kein Akku angeschlossen
 #else
     static uint32_t smooth; // Funk zieht kurz die Spannung herunter
     int raw, mv;

@@ -4,13 +4,24 @@ import { findJumps } from './jump.ts';
 import { findLeads } from './lead.ts';
 import { measureMovement } from './movement.ts';
 import { findStrides, summarize } from './rhythm.ts';
-import { FS, prepare } from './signal.ts';
+import { FS, prepare, type Signal } from './signal.ts';
 import type { Analysis, RawRide } from './types.ts';
 
 export type * from './types.ts';
 
 /** Fassung der Rechenwege. Verglichen werden nur Ritte derselben Fassung. */
-export const ANALYSIS_VERSION = 2;
+export const ANALYSIS_VERSION = 3;
+
+export const LEVEL_S = 5;
+
+function level(s: Signal): (number | null)[] {
+  const step = LEVEL_S * FS;
+  return Array.from({ length: Math.ceil(s.n / step) }, (_, k) => {
+    let sum = 0, n = 0;
+    for (let i = k * step; i < Math.min(s.n, (k + 1) * step); i++) if (s.valid[i]) { sum += s.up[i] ** 2; n++; }
+    return n ? Math.round(Math.sqrt(sum / n) * 1000) / 1000 : null;
+  });
+}
 
 export function analyse(raw: RawRide): Analysis {
   const s = prepare(raw);
@@ -28,5 +39,5 @@ export function analyse(raw: RawRide): Analysis {
   }
   const rhythm: Analysis['rhythm'] = {}, movement: Analysis['movement'] = {};
   for (const g of ['walk', 'trot', 'canter'] as const) { const r = summarize(strides, g); if (r) rhythm[g] = r; const m = measureMovement(s, strides, g); if (m) movement[g] = m; }
-  return { duration: s.n / FS, missing: s.valid.reduce((a, v) => a + (v ? 0 : 1), 0) / FS, gaits, hands, handChanges: changes, table, strides, rhythm, movement, jumps, ...lead };
+  return { duration: s.n / FS, missing: s.valid.reduce((a, v) => a + (v ? 0 : 1), 0) / FS, gaits, hands, handChanges: changes, table, strides, rhythm, movement, jumps, ...lead, level: level(s) };
 }

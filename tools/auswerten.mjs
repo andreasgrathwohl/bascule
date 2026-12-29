@@ -2,23 +2,16 @@
 // Wertet einen ausgelesenen Ritt aus:  node tools/auswerten.mjs speicher.bin [--schritt 4096]
 import { readFileSync } from 'node:fs';
 import { analyse } from '../auswertung/src/analyse.ts';
-import { rides, timeline } from './ritt.mjs';
+import { rides, toRaw } from '../auswertung/src/recording.ts';
 
 const at = process.argv.indexOf('--schritt'), file = process.argv[2];
 if (!file) { console.error('Aufruf: node tools/auswerten.mjs <datei> [--schritt 4096]'); process.exit(2); }
 const NAME = { stand: 'Stehen', walk: 'Schritt', trot: 'Trab', canter: 'Galopp' };
 const time = (s) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
-// GPS-Tempo auf die Zeit der Proben bringen; ungenaue Punkte weglassen.
-function speed(r) {
-  const t = timeline(r);
-  if (!t) return undefined;
-  const start = t.at(r.index[0]);
-  return r.gnss.filter((g) => g.fix >= 3 && g.sAcc < 1).map((g) => ({ t: (g.rxUs - start) / 1e6, v: Math.hypot(g.velN, g.velE) }));
-}
 const de = (v, n) => v.toFixed(n).replace('.', ',');
 for (const r of rides(readFileSync(file), at > 0 ? Number(process.argv[at + 1]) : undefined)) {
   if (!r.meta || !r.index.length) continue;
-  const a = analyse({ rate: timeline(r)?.rate ?? r.meta.odr, index: r.index, acc: r.acc, gyro: r.gyro, high: r.highG.map((h) => ({ index: h.index, g: h.g })), speed: speed(r) });
+  const a = analyse(toRaw(r));
   console.log(`Ritt ${r.id}: ${time(a.duration)} min, ${a.handChanges} Handwechsel, ${a.missing.toFixed(1)} s ohne Daten`);
   console.log(`  ${'min:s'.padEnd(9)}${['links', 'rechts', 'gerade', 'je min', 'im Takt'].map((h) => h.padStart(9)).join('')}`);
   for (const g of ['walk', 'trot', 'canter']) {

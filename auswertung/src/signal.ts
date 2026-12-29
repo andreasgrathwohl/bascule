@@ -44,8 +44,7 @@ export function prepare(raw: RawRide): Signal {
   const hits = new Float64Array(n);
   for (let k = 0; k < count; k++) {
     const i = Math.min(n - 1, Math.floor(((raw.index[k] - first) / raw.rate) * FS));
-    const a = raw.acc[k], g = raw.gyro[k];
-    for (let c = 0; c < 3; c++) { ch[c][i] += a[c]; ch[3 + c][i] += g[c]; }
+    for (let c = 0; c < 3; c++) { ch[c][i] += raw.acc[3 * k + c]; ch[3 + c][i] += raw.gyro[3 * k + c]; }
     hits[i]++;
   }
   const valid = new Uint8Array(n);

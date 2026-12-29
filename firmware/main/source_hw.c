@@ -1,4 +1,4 @@
-// Bewegungssensor LSM6DSV80X und GPS SAM-M10Q auf der Platine.
+// Bewegungssensor LSM6DSV16X oder LSM6DSV80X und GPS SAM-M10Q auf der Platine.
 #include "bascule.h"
 #include "board.h"
 #include "bsc_ubx.h"
@@ -17,6 +17,10 @@ static const char *TAG = "sensor";
 #define GNSS_BAUD 115200
 static spi_device_handle_t s_spi;
 static stmdev_ctx_t s_imu;
+// Beide Sensoren passen auf dieselben Pads. Nur der 80X hat den zweiten Messbereich bis 80 g;
+// dessen Register sind beim 16X reserviert und bleiben unberührt.
+#define LSM6DSV16X_ID 0x70
+static bool s_high_g;
 static volatile uint64_t s_pps_us;
 static volatile bool s_gnss_on;
 static volatile bool s_gnss_setup;
@@ -40,25 +44,46 @@ static int32_t reg_read(void *h, uint8_t reg, uint8_t *d, uint16_t len)
 }
 static void delay_ms(uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms) + 1); }
 
+static int32_t imu_reset(void)
+{
+    if (s_high_g)
+        return lsm6dsv80x_sw_reset(&s_imu);
+    uint8_t v = 0;
+    int32_t e = reg_write(NULL, LSM6DSV80X_CTRL1, &v, 1);
+    e |= reg_write(NULL, LSM6DSV80X_CTRL2, &v, 1);
+    delay_ms(5);
+    v = 1; // SW_RESET, löscht sich selbst
+    e |= reg_write(NULL, LSM6DSV80X_CTRL3, &v, 1);
+    for (int i = 0; i < 10 && !e && (v & 1); i++) {
+        delay_ms(1);
+        e = reg_read(NULL, LSM6DSV80X_CTRL3, &v, 1);
+    }
+    return e ? e : v & 1;
+}
+
 static esp_err_t imu_start(void)
 {
     uint8_t id = 0;
     lsm6dsv80x_get_device_id(&s_imu, &id);
-    ESP_RETURN_ON_FALSE(id == LSM6DSV80X_ID, ESP_ERR_NOT_FOUND, TAG, "Bewegungssensor antwortet mit 0x%02x", id);
-    int32_t e = lsm6dsv80x_sw_reset(&s_imu);
+    ESP_RETURN_ON_FALSE(id == LSM6DSV80X_ID || id == LSM6DSV16X_ID, ESP_ERR_NOT_FOUND, TAG, "Bewegungssensor antwortet mit 0x%02x", id);
+    s_high_g = id == LSM6DSV80X_ID;
+    int32_t e = imu_reset();
     e |= lsm6dsv80x_set_block_data_update(&s_imu, 1);
     e |= lsm6dsv80x_set_xl_full_scale(&s_imu, LSM6DSV80X_16g);
     e |= lsm6dsv80x_set_gy_full_scale(&s_imu, LSM6DSV80X_2000dps);
-    e |= lsm6dsv80x_set_hg_xl_full_scale(&s_imu, LSM6DSV80X_80g);
+    if (s_high_g)
+        e |= lsm6dsv80x_set_hg_xl_full_scale(&s_imu, LSM6DSV80X_80g);
     e |= lsm6dsv80x_set_timestamp(&s_imu, 1);
     e |= lsm6dsv80x_set_fifo_xl_batch(&s_imu, LSM6DSV80X_XL_BATCHED_AT_480Hz);
     e |= lsm6dsv80x_set_fifo_gy_batch(&s_imu, LSM6DSV80X_GY_BATCHED_AT_480Hz);
-    e |= lsm6dsv80x_set_fifo_hg_xl_batch(&s_imu, 1);
+    if (s_high_g)
+        e |= lsm6dsv80x_set_fifo_hg_xl_batch(&s_imu, 1);
     e |= lsm6dsv80x_set_fifo_timestamp_batch(&s_imu, LSM6DSV80X_TMSTMP_DEC_8);
     e |= lsm6dsv80x_set_fifo_mode(&s_imu, LSM6DSV80X_BYPASS_MODE); // leert den Puffer
     e |= lsm6dsv80x_xl_setup(&s_imu, LSM6DSV80X_ODR_AT_480Hz, LSM6DSV80X_XL_HIGH_PERFORMANCE_MD);
     e |= lsm6dsv80x_gy_setup(&s_imu, LSM6DSV80X_ODR_AT_480Hz, LSM6DSV80X_GY_HIGH_PERFORMANCE_MD);
-    e |= lsm6dsv80x_set_hg_xl_data_rate(&s_imu, LSM6DSV80X_HG_XL_ODR_AT_480Hz, 1);
+    if (s_high_g)
+        e |= lsm6dsv80x_set_hg_xl_data_rate(&s_imu, LSM6DSV80X_HG_XL_ODR_AT_480Hz, 1);
     delay_ms(100); // Einschwingen des Kreisels
     e |= lsm6dsv80x_set_fifo_mode(&s_imu, LSM6DSV80X_STREAM_MODE);
     return e ? ESP_FAIL : ESP_OK;
@@ -86,6 +111,7 @@ esp_err_t source_init(void)
     ESP_RETURN_ON_ERROR(uart_driver_install(UART_NUM_1, 2048, 0, 0, NULL, 0), TAG, "UART");
     ESP_RETURN_ON_ERROR(uart_param_config(UART_NUM_1, &uart), TAG, "UART");
     ESP_RETURN_ON_ERROR(uart_set_pin(UART_NUM_1, PIN_GNSS_TX, PIN_GNSS_RX, -1, -1), TAG, "UART");
+    uart_set_line_inverse(UART_NUM_1, UART_SIGNAL_TXD_INV); // low, solange das GPS aus ist
     const gpio_config_t pps = {.pin_bit_mask = 1ULL << PIN_GNSS_PPS, .mode = GPIO_MODE_INPUT, .pull_down_en = GPIO_PULLDOWN_ENABLE, .intr_type = GPIO_INTR_POSEDGE};
     ESP_RETURN_ON_ERROR(gpio_config(&pps), TAG, "PPS");
     ESP_RETURN_ON_ERROR(gpio_install_isr_service(ESP_INTR_FLAG_IRAM), TAG, "PPS");
@@ -140,7 +166,14 @@ void source_gnss_power(bool on)
 {
     if (on == s_gnss_on)
         return;
+    // Aus: Sendeleitung auf low, sonst speist sie das GPS über seine Schutzdioden.
+    if (!on)
+        uart_set_line_inverse(UART_NUM_1, UART_SIGNAL_TXD_INV);
+    // Der Zeitpuls darf beim Start des GPS nicht nach unten gezogen werden.
+    gpio_set_pull_mode(PIN_GNSS_PPS, on ? GPIO_FLOATING : GPIO_PULLDOWN_ONLY);
     gpio_set_level(PIN_GNSS_EN, on);
+    if (on)
+        uart_set_line_inverse(UART_NUM_1, UART_SIGNAL_INV_DISABLE);
     s_gnss_setup = on;
     s_gnss_on = on;
     s_pps_us = 0;
@@ -193,7 +226,8 @@ bool source_gnss_read(bsc_gnss_t *out)
 void source_prepare_sleep(void)
 {
     lsm6dsv80x_set_fifo_mode(&s_imu, LSM6DSV80X_BYPASS_MODE);
-    lsm6dsv80x_set_hg_xl_data_rate(&s_imu, LSM6DSV80X_HG_XL_ODR_OFF, 0);
+    if (s_high_g)
+        lsm6dsv80x_set_hg_xl_data_rate(&s_imu, LSM6DSV80X_HG_XL_ODR_OFF, 0);
     lsm6dsv80x_gy_setup(&s_imu, LSM6DSV80X_ODR_OFF, LSM6DSV80X_GY_HIGH_PERFORMANCE_MD);
     lsm6dsv80x_xl_setup(&s_imu, LSM6DSV80X_ODR_AT_60Hz, LSM6DSV80X_XL_LOW_POWER_2_AVG_MD);
     // Schwelle in Schritten von 31,25 mg: 3 = rund 94 mg. Am Pferd nachstellen.

@@ -1,0 +1,4 @@
+__pycache__/
+*.kicad_prl
+platine/kicad/fp-info-cache
+platine/kicad/*-backups/

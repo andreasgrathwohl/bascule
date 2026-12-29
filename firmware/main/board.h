@@ -1,9 +1,9 @@
-// Pinbelegung der Platine. Vorschlag für den Schaltplan, dort endgültig.
+// Pinbelegung der Platine, gleich mit platine/quelle/design.py.
 // Frei gelassen: 0, 3, 45, 46 (Startverhalten) und 19, 20 (USB).
 #pragma once
 #include "sdkconfig.h"
 
-// Bewegungssensor LSM6DSV80X, eigener Bus: Der Flash darf ihn nie ausbremsen.
+// Bewegungssensor LSM6DSV16X oder LSM6DSV80X, eigener Bus: Der Flash darf ihn nie ausbremsen.
 #define PIN_IMU_SCK 12
 #define PIN_IMU_MOSI 11
 #define PIN_IMU_MISO 13
@@ -37,4 +37,9 @@
 // Strom und Anzeige
 #define PIN_BATTERY 4  // ADC1, Teiler 1:2
 #define PIN_USB_SENSE 5 // high = USB steckt, weckt aus dem Tiefschlaf
+#if CONFIG_BSC_DEVBOARD
+#define USB_SENSE_PULLDOWN 1
+#else
+#define USB_SENSE_PULLDOWN 0 // Teiler 10k/15k auf der Platine zieht selbst nach unten; mehr Last senkt den Pegel zu weit
+#endif
 #define PIN_LED 6

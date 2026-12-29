@@ -25,7 +25,7 @@ void power_init(void)
     const adc_cali_curve_fitting_config_t cali = {.unit_id = ADC_UNIT_1, .chan = ADC_CHANNEL_3, .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT};
     ESP_ERROR_CHECK(adc_cali_create_scheme_curve_fitting(&cali, &s_cali));
 #endif
-    const gpio_config_t usb = {.pin_bit_mask = 1ULL << PIN_USB_SENSE, .mode = GPIO_MODE_INPUT, .pull_down_en = GPIO_PULLDOWN_ENABLE};
+    const gpio_config_t usb = {.pin_bit_mask = 1ULL << PIN_USB_SENSE, .mode = GPIO_MODE_INPUT, .pull_down_en = USB_SENSE_PULLDOWN ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE};
     ESP_ERROR_CHECK(gpio_config(&usb));
     const ledc_timer_config_t t = {.speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = LEDC_TIMER_10_BIT, .freq_hz = 1000, .clk_cfg = LEDC_AUTO_CLK};
     ESP_ERROR_CHECK(ledc_timer_config(&t));
@@ -90,7 +90,10 @@ void power_deep_sleep(void)
     source_prepare_sleep();
 #if !CONFIG_BSC_SIMULATION
     rtc_gpio_pullup_dis(PIN_USB_SENSE);
-    rtc_gpio_pulldown_en(PIN_USB_SENSE);
+    if (USB_SENSE_PULLDOWN)
+        rtc_gpio_pulldown_en(PIN_USB_SENSE);
+    else
+        rtc_gpio_pulldown_dis(PIN_USB_SENSE);
     // Leerer Akku: nur noch das Ladekabel weckt, sonst zieht jede Bewegung weiter.
     uint64_t pins = 1ULL << PIN_USB_SENSE;
     if (power_battery_mv() >= 3400)

@@ -35,7 +35,7 @@ test('kräftiger Galopp, Trab und Passage sind keine Sprünge', () => {
 test('Landestoß kommt über 16 g aus dem ±80-g-Kanal, Weite aus dem GPS', () => {
   const r = ride([{ gait: 'canter', s: 20, hand: 'left', jumps: [0.5] }]);
   const at = Math.round((r.truth[0].landing + 0.05) * 480);
-  const a = analyse({ ...r, high: [{ index: at, g: [0, 0, 22] }], speed: Array.from({ length: 300 }, (_, k) => ({ t: k / 10, v: 6 })) });
+  const a = analyse({ ...r, high: [{ index: at, g: [0, 0, 22] }], speed: Array.from({ length: 300 }, (_, k) => ({ t: k / 10, v: 360 })) });
   near(a.jumps[0].landingG, 22, 0.01, 'Stoß');
   near(a.jumps[0].width!, 3, 0.5, 'Weite');
   assert.equal(analyse(r).jumps[0].width, null);
@@ -58,10 +58,10 @@ test('gemerkte Seite: ein Ritt nur im Außengalopp wird mit ihr richtig', () => 
   assert.equal(analyse({ ...r, leadReference: ref }).leads[0].value, 'left');
 });
 
-test('Bewegung: Auf und Ab, Gleichmaß, Nicken', () => {
+test('Bewegung: vertikal, Gleichmaß, Nicken', () => {
   for (const [gait, amp, hz] of [['walk', 0.12, 1.8], ['trot', 0.6, 2.7], ['trot', 0.8, 2.5], ['canter', 0.7, 1.65]] as const) {
     const m = analyse(ride([{ gait, s: 40, hand: 'left', amp, hz }])).movement[gait]!;
-    near(m.rise, trueRise(amp, hz), 0.06 * trueRise(amp, hz), `Auf und Ab ${gait}`);
+    near(m.rise, trueRise(amp, hz), 0.06 * trueRise(amp, hz), `vertikal ${gait}`);
     if (gait === 'trot') assert.ok(m.symmetry! > 0.97, `gleichmäßig ${m.symmetry}`);
     if (gait === 'canter') near(m.nod!, (2 * 60) / (2 * Math.PI * hz), 0.8, 'Nicken');
   }

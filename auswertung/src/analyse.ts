@@ -13,7 +13,7 @@ export { COURSE_LIMITS } from './course.ts';
 export { RHYTHM_LIMITS } from './rhythm.ts';
 
 /** Fassung der Rechenwege. Verglichen werden nur Ritte derselben Fassung. */
-export const ANALYSIS_VERSION = 5;
+export const ANALYSIS_VERSION = 6;
 
 export const LEVEL_S = 5;
 

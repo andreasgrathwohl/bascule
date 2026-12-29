@@ -10,11 +10,11 @@ import { dressage, jumping, outside } from '../src/demo/rides.ts';
 const ride = (n: number, metrics: Record<string, number>, x: Partial<Ride> = {}): Ride => ({ id: `r${n}`, number: n, pages: 1, start: n * 1000, seconds: 60, sport: 1, horse: 'a', state: 'ready', version: ANALYSIS_VERSION, metrics, ...x });
 
 test('Üblich: erst ab sechs vergleichbaren Ritten, nur frühere, höchstens zwölf', () => {
-  const all = Array.from({ length: 20 }, (_, i) => ride(i, { 'trot.tempo': i }));
+  const all = Array.from({ length: 20 }, (_, i) => ride(i, { 'trot.cadence': i }));
   // Ritt 0 hat keine Uhrzeit und zählt deshalb nie.
-  expect(usual('trot.tempo', comparable(all[6], all))).toBeNull();
-  expect(usual('trot.tempo', comparable(all[7], all))).toEqual({ low: 1, high: 6, n: 6 });
-  expect(usual('trot.tempo', comparable(all[19], all))).toEqual({ low: 8, high: 17, n: 12 });
+  expect(usual('trot.cadence', comparable(all[6], all))).toBeNull();
+  expect(usual('trot.cadence', comparable(all[7], all))).toEqual({ low: 1, high: 6, n: 6 });
+  expect(usual('trot.cadence', comparable(all[19], all))).toEqual({ low: 8, high: 17, n: 12 });
 });
 
 test('anderes Pferd, andere Sportart, ältere Rechnung und Gelöschtes zählen nicht', () => {

@@ -75,4 +75,4 @@ function Detail({ s, plan, open, busy }: { s: State; plan: Plan; open: boolean; 
   </section>;
 }
 
-export const paceText = (v: number | null) => (v === null ? '–' : german(v * 60, 0));
+export const paceText = (v: number | null) => (v === null ? '–' : german(v, 0));

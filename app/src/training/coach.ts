@@ -4,7 +4,7 @@ import type { Done, Moving, Phase } from './plan.ts';
 
 /** change: neue Gangart · soon: gleich · nudge: Hinweis · done: fertig */
 export interface Cue { text: string; kind: 'change' | 'soon' | 'nudge' | 'done' }
-export interface Sense { gait: Moving | 'stand' | null; /** m/s */ speed: number | null }
+export interface Sense { gait: Moving | 'stand' | null; /** m/min */ speed: number | null }
 export interface CoachState { phases: Phase[]; index: number; /** Beginn der Phase, Uhrzeit in ms */ since: number; pausedAt: number | null; done: Done[]; start: number; over: boolean }
 
 const NAME: Record<Moving, string> = { walk: 'Schritt', trot: 'Trab', canter: 'Galopp' };
@@ -85,7 +85,7 @@ export class Coach {
     if (p.kind === 'work' && p.seconds >= 180 && !T.half && e >= p.seconds / 2) { T.half = true; if (left > 75) return [{ text: 'Halbzeit.', kind: 'soon' }]; }
     if (e > RULES.settleS && this.wrong >= RULES.wrongS && e - T.wrongAt >= RULES.wrongAgainS) { T.wrongAt = e; return [{ text: `Geplant ist ${NAME[p.gait]}.`, kind: 'nudge' }]; }
     if (p.pace && e >= RULES.paceFromS && e - T.paceAt >= RULES.paceAgainS && this.speeds.length > 2 && e - this.speeds[0].t >= RULES.paceS - 3) {
-      const v = (60 * this.speeds.reduce((a, x) => a + x.v, 0)) / this.speeds.length, off = v / p.pace - 1;
+      const v = this.speeds.reduce((a, x) => a + x.v, 0) / this.speeds.length, off = v / p.pace - 1;
       if (Math.abs(off) > RULES.paceOff) { T.paceAt = e; return [{ text: `${off > 0 ? 'Etwas ruhiger' : 'Etwas mehr vorwärts'}, Tempo ${Math.round(v / 10) * 10}.`, kind: 'nudge' }]; }
     }
     return [];

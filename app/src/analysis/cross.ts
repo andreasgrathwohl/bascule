@@ -3,16 +3,15 @@ import type { Analysis, Course, Stretch } from 'bascule-auswertung';
 import type { Metrics, Ride } from '../data/types.ts';
 import { german, show, usual, type MetricInfo, type Usual } from './insight.ts';
 
-/** m/s in m/min, wie im Gelände üblich */
-export const perMin = (v: number) => v * 60;
-export const pace = (v: number) => `${german(perMin(v), 0)} m/min`;
+/** Tempo ist überall m/min, in der Anzeige wie in der Rechnung. */
+export const pace = (v: number) => `${german(v, 0)} m/min`;
 export const km = (m: number) => (m < 950 ? `${german(Math.round(m / 10) * 10, 0)}\u00a0m` : `${german(m / 1000, 1)}\u00a0km`);
 
 export interface CrossMetric extends MetricInfo { margin: number }
 /** margin: kleinster auffälliger Abstand. Annahmen wie MARGIN in insight.ts. */
 export const CROSS_METRICS: CrossMetric[] = [
   { key: 'pace', label: 'Galopptempo', unit: 'm/min', digits: 0, scale: 1, higher: 'schneller', lower: 'langsamer', above: 'schneller', below: 'langsamer', margin: 25, certainty: 'gemessen', source: 'gps',
-    what: 'Mittleres Tempo im Galopp. 400 m/min sind 24 km/h.', affects: 'Vor allem, was du geritten bist. Dazu Boden, Steigung und Kondition.',
+    what: 'Mittleres Tempo im Galopp in Metern je Minute.', affects: 'Vor allem, was du geritten bist. Dazu Boden, Steigung und Kondition.',
     ifHigher: 'Ihr wart schneller unterwegs als sonst.', ifLower: 'Ihr wart langsamer unterwegs als sonst. War das so geplant?' },
   { key: 'stride', label: 'Galoppsprung', unit: 'm', digits: 2, scale: 1, higher: 'länger', lower: 'kürzer', above: 'mit längeren Sprüngen', below: 'mit kürzeren Sprüngen', margin: 0.15, certainty: 'geschätzt', source: 'gps',
     what: 'Wie weit das Pferd mit einem Galoppsprung kommt, auf ebenem Boden: Tempo mal Dauer.', affects: 'Vor allem das Tempo. Bei gleichem Tempo Boden, Müdigkeit und Versammlung.',
@@ -36,7 +35,7 @@ export function crossMetrics(a: Analysis): Metrics {
   if (!c) return out;
   out['cross.canter'] = Math.round((a.table.canter.left + a.table.canter.right + a.table.canter.straight) / 6) / 10;
   out['cross.distance'] = c.distance; out['cross.climb'] = c.up;
-  if (c.canterSpeed !== null) out['cross.pace'] = perMin(c.canterSpeed);
+  if (c.canterSpeed !== null) out['cross.pace'] = c.canterSpeed;
   if (c.slopes.flat) out['cross.stride'] = c.slopes.flat.stride;
   const lost = known(c);
   if (lost.length >= 3) out['cross.lost'] = lost.reduce((s, x) => s + x, 0) / lost.length;
@@ -73,6 +72,6 @@ export const TARGET = { low: 250, high: 650, step: 25, first: 400, near: 0.05 };
 export interface Against { ideal: number; diff: number; slow: number; near: number; fast: number }
 /** Galoppstrecke gegen das Ziel: Idealzeit, Unterschied in Sekunden (+ = zu langsam) und Anteile der Zeit */
 export function against(c: Course, s: Stretch, target: number): Against {
-  const v = target / 60, ridden = s.to - s.from - s.missing, ideal = s.distance / v, own = c.v.slice(s.from, s.to).filter((x) => x !== null), share = (f: (x: number) => boolean) => own.filter(f).length / Math.max(1, own.length);
+  const v = target, ridden = s.to - s.from - s.missing, ideal = (s.distance / v) * 60, own = c.v.slice(s.from, s.to).filter((x) => x !== null), share = (f: (x: number) => boolean) => own.filter(f).length / Math.max(1, own.length);
   return { ideal, diff: ridden - ideal, slow: share((x) => x < v * (1 - TARGET.near)), near: share((x) => x >= v * (1 - TARGET.near) && x <= v * (1 + TARGET.near)), fast: share((x) => x > v * (1 + TARGET.near)) };
 }

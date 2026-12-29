@@ -48,9 +48,9 @@ zu sich selbst brauchbar · **+Bein** = braucht zusätzliche eigene Sensoren (§
 | Zeit je Gangart **und** Hand | siehe oben, als Tabelle und geteilter Verlauf | schätzt |
 | **Taktreinheit** | Schwankung von Tritt zu Tritt, getrennt nach Gangart; Stellen mit Taktverlust | misst |
 | Reihenfolge der Beine (passartiger Schritt, Viertakt im Galopp) | Auffußen jedes Beins | **+Bein**, vier Sensoren |
-| **Bewegung**: Auf und Ab, Schwebephase | Weg nach oben je Tritt, Zeit nahe der Schwerelosigkeit | schätzt |
+| **Bewegung**: vertikale Bewegung, Schwebephase | Weg nach oben je Tritt, Zeit nahe der Schwerelosigkeit | schätzt |
 | Gleichmaß links/rechts im Trab | Unterschied der beiden Tritthälften; Leichttraben verfälscht und wird getrennt | schätzt |
-| Tempo halten in Verstärkung und Versammlung | Takt, Auf und Ab, draußen Trittlänge | misst / schätzt |
+| Tempo halten in Verstärkung und Versammlung | Takt, vertikale Bewegung, draußen Tempo in m/min und Trittlänge | misst / schätzt |
 | Bögen: Größe, gleichmäßige Biegelinie | Drehrate mit Tempo, draußen GPS | schätzt |
 | **Untertritt** | Winkel, um den das Hinterbein nach vorn greift, je Seite | **+Bein**, zwei Sensoren hinten |
 | Übertreten in Zentimetern | zusätzlich vorn und eine Eichung an Hufspuren | **+Bein**, vier Sensoren |
@@ -174,7 +174,7 @@ Seiten vom Sensor → prüfen → Proben mit Uhrzeit → Lage des Sensors bestim
 - **Lage zuerst:** Schwerkraft gibt oben und unten, Antritt und Trab geben vorn.
   So ist egal, wie schief der Sensor sitzt.
 - **Grundeinheit ist der Tritt.** Zu jedem Tritt gehören Zeit, Gangart, Hand, Dauer,
-  Auf und Ab, Neigung, Tempo. Alles andere sind Fragen an diese Liste.
+  Vertikale Bewegung, Neigung, Tempo. Alles andere sind Fragen an diese Liste.
 - **Sätze aus Regeln,** nicht erfunden: Jeder Satz nennt Wert, Vergleich und
   Stelle. Nichts Auffälliges heißt „alles wie üblich“.
 - **Rohdaten bleiben.** Wird ein Rechenweg besser, rechnet die App alte Ritte neu.

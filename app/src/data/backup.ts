@@ -5,7 +5,7 @@ import type { Analysis } from 'bascule-auswertung';
 import { crc32 } from 'bascule-auswertung/recording';
 import { goodPages } from '../sensor/transfer.ts';
 import type { Files } from './files.ts';
-import { LIMITS, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
+import { inMinutes, LIMITS, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
 import type { Going, Ground, Horse, Library, Metrics, Ride } from './types.ts';
 
 const START = 'BASCULE1', END = 'BASCEND1', FOOT = 16, PIECE = 1 << 20;
@@ -74,7 +74,7 @@ function cleanPlan(p: TrainingPlan): TrainingPlan[] {
 function cleanTraining(t: Training): Training[] {
   const [plan] = cleanPlan(t?.plan), ok = (d: Training['phases'][number]) => ['warm', 'work', 'rest', 'cool'].includes(d?.kind) && ['walk', 'trot', 'canter'].includes(d.gait) && [d.seconds, d.from, d.to, d.round, d.rounds].every(num) && [d.inGait, d.speed, d.pace].every((x) => x === null || num(x));
   if (!plan || !isId(t.id) || !num(t.start) || !Array.isArray(t.phases) || !t.phases.every(ok)) return [];
-  return [{ id: t.id, plan, horse: isId(t.horse) ? t.horse : null, start: t.start, finished: !!t.finished, phases: t.phases.map(({ kind, gait, seconds, pace, round, rounds, from, to, inGait, speed }) => ({ kind, gait, seconds, pace, round, rounds, from, to, inGait, speed })) }];
+  return [inMinutes({ id: t.id, plan, horse: isId(t.horse) ? t.horse : null, start: t.start, finished: !!t.finished, phases: t.phases.map(({ kind, gait, seconds, pace, round, rounds, from, to, inGait, speed }) => ({ kind, gait, seconds, pace, round, rounds, from, to, inGait, speed })) })];
 }
 
 export async function readBackup(blob: Blob): Promise<Backup> {

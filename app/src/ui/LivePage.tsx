@@ -38,7 +38,7 @@ export function LivePage({ s }: { s: State }) {
         <p className="hand-now">{live.lost ? 'Der Sensor nimmt weiter auf. Sobald er in der Nähe ist, geht es hier weiter.'
           : hand === 'left' ? <><Icon d="M20 19v-5a5 5 0 0 0-5-5H4M9 4L4 9l5 5" size={44} width={2.6} />linke Hand</>
           : hand === 'right' ? <><Icon d="M4 19v-5a5 5 0 0 1 5-5h11M15 4l5 5-5 5" size={44} width={2.6} />rechte Hand</> : hand === 'straight' ? 'geradeaus' : ' '}</p>
-        <p className="beat">{v.perMinute && gait && gait !== 'stand' ? `${Math.round(v.perMinute)} ${BEAT[gait]} je Minute` : '\u00a0'}{!live.lost && sport === 3 && sensor.status?.speed != null ? `, ${paceText(sensor.status.speed)} m/min` : ''}</p>
+        <p className="beat">{v.perMinute && gait && gait !== 'stand' ? `${Math.round(v.perMinute)} ${BEAT[gait]} je Minute` : '\u00a0'}{!live.lost && sensor.status?.speed != null ? `, ${paceText(sensor.status.speed)} m/min` : ''}</p>
       </div>
     </section>
     <section className="tally">

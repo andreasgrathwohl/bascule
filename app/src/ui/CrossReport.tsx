@@ -1,6 +1,6 @@
 import type { Analysis, Course as CourseData } from 'bascule-auswertung';
 import { useState, type PointerEvent } from 'react';
-import { against, CROSS_METRICS, crossFindings, crossRange, km, pace, percent, perMin, showCross, TARGET, TIRING, type CrossMetric } from '../analysis/cross.ts';
+import { against, CROSS_METRICS, crossFindings, crossRange, km, pace, percent, showCross, TARGET, TIRING, type CrossMetric } from '../analysis/cross.ts';
 import { COMPARE, GAIT_NAME, german, usual } from '../analysis/insight.ts';
 import type { Ride } from '../data/types.ts';
 import { byGround, GOING, sameGround } from '../analysis/ground.ts';
@@ -12,7 +12,7 @@ import { UsualRow } from './UsualRow.tsx';
 const STEPS: { to: number; label: string; color: string; width: number }[] = [
   { to: 150, label: 'bis 150', color: 'var(--walk)', width: 2.5 }, { to: 300, label: '300', color: 'var(--trot)', width: 3.5 }, { to: 400, label: '400', color: 'var(--pace)', width: 5 }, { to: Infinity, label: 'mehr', color: 'var(--canter)', width: 6.5 },
 ];
-const step = (v: number) => STEPS.findIndex((s) => perMin(v) <= s.to);
+const step = (v: number) => STEPS.findIndex((s) => v <= s.to);
 const nth = (c: CourseData, t: number) => Math.max(0, Math.min(c.v.length - 1, Math.floor(t)));
 
 export function Course({ a, c, at, setAt, pulse }: { a: Analysis; c: CourseData; at: number; setAt: (s: number) => void; pulse: number }) {
@@ -29,7 +29,7 @@ export function Course({ a, c, at, setAt, pulse }: { a: Analysis; c: CourseData;
 }
 
 /** Anteil des Wegs bis zur Sekunde k */
-function share(c: CourseData, k: number): number { let s = 0; for (let i = 0; i < k; i++) s += c.v[i] ?? 0; return s / Math.max(1, c.distance); }
+function share(c: CourseData, k: number): number { let s = 0; for (let i = 0; i < k; i++) s += (c.v[i] ?? 0) / 60; return s / Math.max(1, c.distance); }
 
 /** Die Spur, Norden oben. Ohne Kartenbild: Dafür müsste der Ort des Stalls ins Netz. */
 function Track({ a, c, at, setAt, pulse }: { a: Analysis; c: CourseData; at: number; setAt: (s: number) => void; pulse: number }) {
@@ -61,17 +61,17 @@ function Track({ a, c, at, setAt, pulse }: { a: Analysis; c: CourseData; at: num
 /** Tempo oben, Gelände darunter, beides über den Weg. */
 function Profile({ a, c, at, setAt }: { a: Analysis; c: CourseData; at: number; setAt: (s: number) => void }) {
   const n = c.v.length, way: number[] = [0];
-  for (const v of c.v) way.push(way.at(-1)! + (v ?? 0));
-  const total = Math.max(1, way[n]), zs = c.z.filter((z): z is number => z !== null), lo = Math.min(...zs), hi = Math.max(...zs), fast = Math.max(400, ...c.v.map((v) => perMin(v ?? 0))), top = Math.ceil(fast / 100) * 100;
+  for (const v of c.v) way.push(way.at(-1)! + (v ?? 0) / 60);
+  const total = Math.max(1, way[n]), zs = c.z.filter((z): z is number => z !== null), lo = Math.min(...zs), hi = Math.max(...zs), fast = Math.max(400, ...c.v.map((v) => v ?? 0)), top = Math.ceil(fast / 100) * 100;
   const drag = (e: PointerEvent<HTMLDivElement>) => { if (e.type === 'pointermove' && !(e.buttons & 1)) return; const r = e.currentTarget.getBoundingClientRect(), d = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total, i = way.findIndex((x) => x >= d); setAt(Math.max(0, Math.min(n - 1, i))); };
   return <div className="scrub" onPointerDown={drag} onPointerMove={drag}>
     <input type="range" min={0} max={n - 1} value={nth(c, at)} onChange={(e) => setAt(+e.target.value)} aria-label="Zeitpunkt im Ritt" aria-valuetext={`${clock(at)} Minuten, ${c.v[nth(c, at)] === null ? 'kein GPS' : pace(c.v[nth(c, at)]!)}`} />
     <Chart height={158} label={`Tempo über dem Höhenprofil, ${german(c.up, 0)} Meter bergauf, ${german(c.down, 0)} Meter bergab`}>{(w) => {
-      const X = (i: number) => (way[i] / total) * w, V = (v: number) => 80 - (perMin(v) / top) * 66, Z = (z: number) => 134 - ((z - lo) / Math.max(10, hi - lo)) * 34, mx = Math.max(1, Math.min(w - 1, X(nth(c, at))));
+      const X = (i: number) => (way[i] / total) * w, V = (v: number) => 80 - (v / top) * 66, Z = (z: number) => 134 - ((z - lo) / Math.max(10, hi - lo)) * 34, mx = Math.max(1, Math.min(w - 1, X(nth(c, at))));
       const line = (list: (number | null)[], Y: (v: number) => number) => { let pen = false; return list.map((v, i) => { if (v === null) { pen = false; return ''; } const s = `${pen ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; pen = true; return s; }).join(''); };
       const filled = c.z.map((z, i) => ({ z, i })).filter((q): q is { z: number; i: number } => q.z !== null);
       return <>
-        {[0, top / 2, top].map((q) => <g key={q}><line x1="0" x2={w} y1={V(q / 60)} y2={V(q / 60)} stroke="var(--line)" />{q > 0 && <text x="0" y={V(q / 60) - 3} className="tick halo">{q}</text>}</g>)}
+        {[0, top / 2, top].map((q) => <g key={q}><line x1="0" x2={w} y1={V(q)} y2={V(q)} stroke="var(--line)" />{q > 0 && <text x="0" y={V(q) - 3} className="tick halo">{q}</text>}</g>)}
         <path d={`M${X(filled[0].i)} 140${filled.map((q) => `L${X(q.i).toFixed(1)} ${Z(q.z).toFixed(1)}`).join('')}L${X(filled.at(-1)!.i)} 140z`} fill="var(--usual)" stroke="none" /><path d={line(c.z, Z)} fill="none" stroke="var(--usual-edge)" strokeWidth="1.5" />
         <path d={line(c.v, V)} fill="none" stroke="var(--canter)" strokeWidth="2" strokeLinejoin="round" />
         {a.jumps.map((j) => <circle key={j.takeoff} cx={X(nth(c, j.takeoff))} cy="86" r="3.6" fill="var(--mark)" />)}
@@ -89,13 +89,13 @@ export function Pace({ a, c, show }: { a: Analysis; c: CourseData; show: (t: num
   const last = c.stretches.at(-1), rest = last && a.gaits.find((g) => g.value === 'walk' && g.from >= last.to - 2 && g.to - g.from >= 15);
   return <section className="section"><h2>Tempo gegen dein Ziel</h2>
     <div className="stepper" role="group" aria-label="Zieltempo"><button type="button" aria-label="Langsamer" disabled={target <= TARGET.low} onClick={() => set(target - TARGET.step)}><Icon d="M5 12h14" /></button>
-      <span aria-live="polite"><strong className="big">{target}</strong> m/min<br /><small className="muted">{german((target * 60) / 1000, 0)} km/h</small></span>
+      <span aria-live="polite"><strong className="big">{target}</strong> m/min</span>
       <button type="button" aria-label="Schneller" disabled={target >= TARGET.high} onClick={() => set(target + TARGET.step)}><Icon d="M5 12h14M12 5v14" /></button></div>
     {!c.stretches.length && <p>Keine Galoppstrecke über 100 m, deshalb nichts zu vergleichen.</p>}
     {c.stretches.map((s, i) => {
       const r = against(c, s, target), d = Math.round(r.diff), parts = [['slow', r.slow, 'langsamer'], ['near', r.near, 'im Ziel'], ['fast', r.fast, 'schneller']] as const;
       return <button type="button" key={s.from} className="stretch" onClick={() => show((s.from + s.to) / 2)} aria-label={`Galopp ${i + 1} auf der Strecke zeigen`}>
-        <span className="row"><strong>Galopp {i + 1}: {km(s.distance)}</strong><strong>{pace(s.distance / Math.max(1, s.to - s.from - s.missing))}</strong></span>
+        <span className="row"><strong>Galopp {i + 1}: {km(s.distance)}</strong><strong>{pace((s.distance / Math.max(1, s.to - s.from - s.missing)) * 60)}</strong></span>
         <span className="row small muted"><span>{clock(s.to - s.from)} min, Idealzeit {clock(r.ideal)}</span><span>{d === 0 ? 'genau im Ziel' : `${Math.abs(d)} s ${d > 0 ? 'langsamer' : 'schneller'}`}</span></span>
         <span className="shares" aria-hidden="true">{parts.map(([k, x]) => <i key={k} className={k} style={{ flexGrow: x }} />)}</span>
         <span className="small">{parts.filter(([, x]) => x >= 0.01).map(([, x, t]) => `${percent(x)} ${t}`).join(', ')}</span>
@@ -118,9 +118,9 @@ export function Canter({ a, c, ride, before }: { a: Analysis; c: CourseData; rid
   return <section className="section"><h2>Galopp</h2>
     <Rows keys={['pace', 'stride']} ride={ride} before={before} />
     <h3 style={{ marginTop: 20 }}>Nach Steigung</h3>
-    {slopes.length ? <><table className="slopes"><thead><tr><th /><th>Länge je Sprung</th><th>je min</th><th>m/min</th></tr></thead><tbody>{slopes.map((w) => { const s = c.slopes[w]!; return <tr key={w}><th scope="row">{WAY[w]}</th><td><span className="len"><i style={{ width: `${(s.stride / long) * 100}%` }} /><b>{german(s.stride, 2)} m</b></span></td><td>{german(s.perMinute, 0)}</td><td>{german(perMin(s.speed), 0)}</td></tr>; })}</tbody></table>
+    {slopes.length ? <><table className="slopes"><thead><tr><th /><th>Länge je Sprung</th><th>je min</th><th>m/min</th></tr></thead><tbody>{slopes.map((w) => { const s = c.slopes[w]!; return <tr key={w}><th scope="row">{WAY[w]}</th><td><span className="len"><i style={{ width: `${(s.stride / long) * 100}%` }} /><b>{german(s.stride, 2)} m</b></span></td><td>{german(s.perMinute, 0)}</td><td>{german(s.speed, 0)}</td></tr>; })}</tbody></table>
       <p className="small muted" style={{ marginTop: 6 }}>Bergauf und bergab ab 3 %, geschätzt aus GPS und Bewegung.</p></> : <p className="muted">Zu wenig Galopp für einen Vergleich.</p>}
-    {grounds.length > 0 && <><h3 style={{ marginTop: 20 }}>Nach Boden</h3><table className="slopes"><thead><tr><th /><th>Länge je Sprung</th><th>je min</th><th>m/min</th></tr></thead><tbody>{grounds.map((r) => <tr key={r.going}><th scope="row">{GOING[r.going]}</th><td><b>{german(r.stride, 2)} m</b></td><td>{german(r.perMinute, 0)}</td><td>{german(perMin(r.speed), 0)}</td></tr>)}</tbody></table></>}
+    {grounds.length > 0 && <><h3 style={{ marginTop: 20 }}>Nach Boden</h3><table className="slopes"><thead><tr><th /><th>Länge je Sprung</th><th>je min</th><th>m/min</th></tr></thead><tbody>{grounds.map((r) => <tr key={r.going}><th scope="row">{GOING[r.going]}</th><td><b>{german(r.stride, 2)} m</b></td><td>{german(r.perMinute, 0)}</td><td>{german(r.speed, 0)}</td></tr>)}</tbody></table></>}
     <h3 style={{ marginTop: 20 }}>Früh gegen spät</h3>
     <p>{!t ? 'Nicht vergleichbar: Am Anfang und am Ende gab es zu wenig Galopp mit gleichem Tempo und gleicher Steigung.' : Math.abs(t.change) < TIRING ? 'Zum Ende sind die Galoppsprünge so lang wie am Anfang.' : `Zum Ende sind die Galoppsprünge ${percent(t.change)} ${t.change < 0 ? 'kürzer' : 'länger'}.`}{t && <span className="muted"> Verglichen nur bei gleichem Tempo und gleicher Steigung.</span>}</p>
     {a.leads.length > 0 && <p style={{ marginTop: 10 }}>Linksgalopp {clock(lead('left'))}, Rechtsgalopp {clock(lead('right'))} min.</p>}

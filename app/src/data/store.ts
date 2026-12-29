@@ -13,7 +13,7 @@ import { transferRide } from '../sensor/transfer.ts';
 import { analysisName, matchHorses, plan, rawName, readBackup, restoreRide, saveable, writeBackup, type Backup, type Plan } from './backup.ts';
 import { openFiles, type Files } from './files.ts';
 import { clearShared, shareTarget } from './share.ts';
-import { TEMPLATES, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
+import { inMinutes, TEMPLATES, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
 import type { Ground, Horse, Library, Ride } from './types.ts';
 
 export interface SensorView {
@@ -59,7 +59,7 @@ export async function load() {
   try {
     files = openFiles();
     const text = await files.readText(LIBRARY);
-    if (text) { const lib = JSON.parse(text) as Library; set({ horses: lib.horses, rides: lib.rides, plans: lib.plans ?? TEMPLATES, trainings: lib.trainings ?? [] }); }
+    if (text) { const lib = JSON.parse(text) as Library; set({ horses: lib.horses, rides: lib.rides, plans: lib.plans ?? TEMPLATES, trainings: (lib.trainings ?? []).map(inMinutes) }); }
     set({ loaded: true });
     void clearShared();
     void analysePending();

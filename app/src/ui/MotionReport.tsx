@@ -55,6 +55,7 @@ export function Values({ ride, gait, before }: { ride: Ride; gait: Moving; befor
       return <UsualRow key={i.key} info={i} text={show(i, v, gait)} value={v} usual={u} range={u ? showRange(i, u, gait).replace(/ \S+\/min$/, '') : ''} margin={MARGIN[i.key]} note={f && `${i[f.direction]} als üblich`} />;
     })}
     {ride.sport === 1 && <div className="metric quiet"><span className="what">Hinterhand<small>nicht messbar</small></span><p className="small muted">Untertritt und Last auf der Hinterhand spürt ein Sensor am Gurt nicht. Dafür bräuchte es Sensoren an den Hinterbeinen.</p></div>}
+    {m[`${gait}.speed`] === undefined && <p className="small muted" style={{ marginTop: 10 }}>Tempo in m/min gibt es nur mit GPS, also draußen.</p>}
     <p className="small muted" style={{ marginTop: 10 }}>{some ? `Blaues Feld: üblicher Bereich aus den letzten ${Math.min(before.length, COMPARE.rides)} vergleichbaren Ritten.` : ride.horse && left > 0 ? `Noch ${left} ${left === 1 ? 'Ritt' : 'Ritte'} bis zum Vergleich mit dem Üblichen.` : 'Noch kein Vergleich mit dem Üblichen.'} Die Rechnung ist noch an keinem echten Pferd geprüft.</p>
   </section>;
 }

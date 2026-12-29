@@ -42,7 +42,7 @@ export function encode(ride: RawRide, session: number, sport: number, startUnix:
         u64(d, 0, 5_000_000 + p.t * 1e6); d.setUint32(16, Math.round(p.t * 1000), true); d.setUint32(20, Math.floor(startUnix + p.t), true);
         d.setInt32(24, Math.round((LON + p.east / (M * Math.cos((LAT * Math.PI) / 180))) * 1e7), true); d.setInt32(28, Math.round((LAT + p.north / M) * 1e7), true); d.setInt32(32, Math.round(p.height * 1000), true);
         d.setUint32(36, Math.round(p.hAcc * 1000), true); d.setUint32(40, 2500, true);
-        d.setInt32(44, Math.round((p.v * w * 1000) / l), true); d.setInt32(48, Math.round((p.v * e * 1000) / l), true); d.setInt32(52, Math.round(-p.up * 1000), true); d.setUint32(56, Math.round(p.sAcc * 1000), true);
+        d.setInt32(44, Math.round(((p.v / 60) * w * 1000) / l), true); d.setInt32(48, Math.round(((p.v / 60) * e * 1000) / l), true); d.setInt32(52, Math.round(-p.up * 1000), true); d.setUint32(56, Math.round(p.sAcc * 1000), true);
         d.setUint8(60, 3); d.setUint8(61, 14);
       });
     }

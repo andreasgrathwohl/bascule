@@ -19,8 +19,8 @@ export function byGround(a: Analysis, g?: Ground): GroundRow[] {
     const own = a.course!.stretches.filter((s) => (g.at?.[Math.round(s.from)] ?? g.going) === going), seconds = own.reduce((t, s) => t + s.to - s.from - s.missing, 0);
     const strides = a.strides.filter((q) => q.gait === 'canter' && own.some((s) => q.t >= s.from && q.t < s.to));
     if (seconds < 30 || strides.length < 20) return [];
-    const speed = own.reduce((t, s) => t + s.distance, 0) / seconds, each = strides.reduce((t, q) => t + q.duration, 0) / strides.length;
-    return [{ going, seconds, speed, stride: speed * each, perMinute: 60 / each }];
+    const speed = own.reduce((t, s) => t + s.distance, 0) / (seconds / 60), each = strides.reduce((t, q) => t + q.duration, 0) / strides.length;
+    return [{ going, seconds, speed, stride: (speed / 60) * each, perMinute: 60 / each }];
   });
   return rows.length > 1 ? rows : [];
 }

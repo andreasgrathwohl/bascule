@@ -109,7 +109,7 @@ async function walk(name, viewport) {
   await detail.getByRole('heading', { name: /^Trab höher/ }).waitFor(); await page.locator('.timeline').waitFor(); await shot('7-ritt'); await fits('Ritt'); await short('Dressur Verlauf', 1.3);
   if (!two) await tab('Hand'); await page.getByRole('heading', { name: 'Gangart und Hand' }).waitFor(); await short('Hand', 1.3);
   await tab('Bewegung'); await page.getByText('höher als üblich', { exact: true }).waitFor(); await shot('7a-bewegung'); await short('Bewegung', 1.3);
-  await page.getByRole('button', { name: /^Auf und Ab:/ }).click(); await page.getByText('Was beeinflusst es?').waitFor(); await shot('7b-erklaert');
+  await page.getByRole('button', { name: /^Vertikale Bewegung:/ }).click(); await page.getByText('Was beeinflusst es?').waitFor(); await shot('7b-erklaert');
   await page.getByRole('button', { name: 'Fertig' }).click();
   // Von der Stelle im Takt zum Verlauf: Er muss danach im Bild sein.
   await tab('Takt'); await short('Takt', 1.3);

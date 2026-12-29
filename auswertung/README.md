@@ -13,7 +13,7 @@ ohne fremde Pakete, läuft unverändert am PC und später in der App.
 | Gangart | Stärke und Tempo der Stöße nach oben. Passage gegen Galopp: Im Trab wiegt der Rumpf halb so schnell, wie er stößt. |
 | Hand | Aufsummierte Drehung. Gewechselt ist, wenn es mehr als 100° andersherum ging, also mehr als eine Ecke. Lange Geraden zählen zu keiner Hand. |
 | Takt | Dauer jedes Ablaufs gegen den mittleren Wert der Nachbarn. Über 6 % daneben gilt als Taktverlust, außer nahe an Übergang und Sprung. |
-| Bewegung | Auf und Ab aus der zweimal aufsummierten Beschleunigung je Ablauf. Gleichmaß vergleicht im Trab beide Hälften. |
+| Bewegung | Vertikale Bewegung aus der zweimal aufsummierten Beschleunigung je Ablauf. Gleichmaß vergleicht im Trab beide Hälften. |
 | Sprung | Lange fast schwerelose Phase mit Landestoß, deutlich länger als im eigenen Galopp. Höhe über der mittleren Galopphöhe, auf ebenem Boden. |
 | Strecke | Weg aus dem GPS-Tempo. Höhe aus GPS-Höhe und GPS-Steiggeschwindigkeit zusammen, Steigung über 50 m Weg. |
 | Nachlassen | Galoppsprünge des ersten gegen das letzte Drittel, nur bei gleichem Tempo und gleicher Steigung. |

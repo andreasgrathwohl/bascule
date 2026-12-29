@@ -112,7 +112,7 @@ Ergebnis (0 = gut, 1 = falsche Anfrage, 2 = unbekannt, 3 = nicht gefunden,
 | 14 | Speicher löschen | u32 `0x4d524f46` („FORM“) |
 
 „Zustand“ nennt bei Byte 56 gestörte Bauteile (1 Speicher, 2 Bewegungssensor, 4 Funk) und
-bei 57 das Tempo vom GPS als u16 in cm/s, `0xffff` = unbekannt. Ältere Firmware endet davor. „Start“ antwortet sofort mit dem Grund, wenn es nicht geht (6 bis 9). Wird der
+bei 57 das Tempo vom GPS als u16 in 0,1 m/min, `0xffff` = unbekannt. Ältere Firmware endet davor. „Start“ antwortet sofort mit dem Grund, wenn es nicht geht (6 bis 9). Wird der
 vorige Ritt noch abgeschlossen, beginnt der neue danach von selbst.
 
 **„Speicher löschen“ vernichtet alle Ritte, auch nicht übertragene.** Es ist der letzte

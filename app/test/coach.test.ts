@@ -8,7 +8,7 @@ function run(sense: (t: number, c: Coach) => Sense | null, to = 700, plan = PLAN
   for (let t = 1; t <= to; t++) for (const q of c.tick(t * 1000, sense(t, c))) said.push([t, q]);
   return { c, said, texts: said.map(([t, q]) => `${t} ${q.text}`) };
 }
-const good = (_: number, c: Coach): Sense => ({ gait: c.phase.gait, speed: c.phase.gait === 'canter' ? 400 / 60 : 1.7 });
+const good = (_: number, c: Coach): Sense => ({ gait: c.phase.gait, speed: c.phase.gait === 'canter' ? 400 : 100 });
 
 test('Ablauf: nach dem letzten Intervall kommt gleich das Ausreiten', () => {
   expect(phases(PLAN).map((p) => `${p.kind} ${p.gait} ${p.seconds}`)).toEqual(['warm walk 60', 'work canter 240', 'rest walk 60', 'work canter 240', 'cool walk 60']);
@@ -20,14 +20,14 @@ test('wer es richtig macht, hört nur Wechsel, Halbzeit und Vorwarnung', () => {
   expect(texts).toEqual(['0 Aufwärmen im Schritt, eine Minute.', '50 Gleich Galopp.', '60 Galopp. Intervall 1 von 2, 4 Minuten, Tempo 400.', '180 Halbzeit.', '240 Noch eine Minute.', '290 Gleich Schritt.', '300 Schritt. Erholen, eine Minute.', '350 Gleich Galopp.',
     '360 Galopp. Letztes Intervall, 4 Minuten, Tempo 400.', '480 Halbzeit.', '540 Noch eine Minute.', '590 Gleich Schritt.', '600 Geschafft. Jetzt eine Minute Schritt zum Erholen.', '650 Gleich fertig.', '660 Training fertig. Gut gemacht.']);
   expect(c.s.done.filter(kept)).toHaveLength(2);
-  expect(c.s.done[1].speed! * 60).toBeCloseTo(400, 0);
+  expect(c.s.done[1].speed!).toBeCloseTo(400, 0);
 });
 
 test('falsche Gangart und falsches Tempo: Hinweis, aber kein Dauerreden', () => {
-  const wrong = run((_, c) => ({ gait: c.phase.gait === 'canter' ? 'trot' : 'walk', speed: 3 }), 299).said.filter(([, q]) => q.kind === 'nudge');
+  const wrong = run((_, c) => ({ gait: c.phase.gait === 'canter' ? 'trot' : 'walk', speed: 180 }), 299).said.filter(([, q]) => q.kind === 'nudge');
   expect(wrong[0]).toEqual([76, { text: 'Geplant ist Galopp.', kind: 'nudge' }]);
   expect(wrong.length).toBeLessThanOrEqual(6);
-  const fast = run((_, c) => ({ gait: c.phase.gait, speed: c.phase.gait === 'canter' ? 7.5 : 1.7 }), 299).texts.filter((t) => t.includes('ruhiger'));
+  const fast = run((_, c) => ({ gait: c.phase.gait, speed: c.phase.gait === 'canter' ? 450 : 100 }), 299).texts.filter((t) => t.includes('ruhiger'));
   expect(fast[0]).toBe('85 Etwas ruhiger, Tempo 450.');
   expect(fast.length).toBeLessThanOrEqual(6);
   expect(run(() => null).said.some(([, q]) => q.kind === 'nudge')).toBe(false);

@@ -76,7 +76,7 @@ function Noted({ a, ride, before, found, open }: { a: Analysis; ride: Ride; befo
   const jumps = ride.sport === 2 ? jumpFindings(m, before) : [];
   // Höhe und Flugzeit hängen am selben Hindernis: nur einmal sagen.
   for (const f of jumps.filter((x) => x.metric.key !== 'air' || !jumps.some((y) => y.metric.key === 'height')).slice(0, 2)) rows.push({ key: f.metric.key, title: `${f.metric.label} ${showJump(f.metric, f.value)}, üblich ${jumpRange(f.metric, f.usual)}`, text: f.direction === 'higher' ? f.metric.ifHigher : f.metric.ifLower, go: () => open(null, 'werte') });
-  // Mehr Auf und Ab bringt fast immer mehr Schwebe mit sich: nur einmal sagen.
+  // Mehr vertikale Bewegung bringt fast immer mehr Schwebe mit sich: nur einmal sagen.
   const told = found.filter((f) => f.metric.key !== 'light' || !found.some((x) => x.metric.key === 'rise' && x.gait === f.gait && x.direction === f.direction));
   for (const f of told.slice(0, ride.sport === 1 ? 2 : 1)) rows.push({ key: `${f.gait}.${f.metric.key}`, title: `${GAIT_NAME[f.gait]}, ${f.metric.label}: ${show(f.metric, f.value, f.gait)}, üblich ${showRange(f.metric, f.usual, f.gait)}`, text: f.direction === 'higher' ? f.metric.ifHigher : f.metric.ifLower, go: () => open(f.gait, 'bewegung') });
   const { left, right } = handSums(a), more = Math.max(left, right), less = Math.min(left, right), short = left < right ? 'links' : 'rechts';

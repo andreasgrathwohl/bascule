@@ -31,9 +31,11 @@ export const total = (l: Phase[]) => l.reduce((s, p) => s + p.seconds, 0);
 export const workSeconds = (p: Plan) => p.repeats * p.work.seconds;
 
 /** Was von einem Training übrig bleibt. inGait: Sekunden in der geplanten Gangart, null = ohne Sensor geritten. */
-export interface Done extends Phase { from: number; to: number; inGait: number | null; /** mittleres Tempo in m/s */ speed: number | null }
+export interface Done extends Phase { from: number; to: number; inGait: number | null; /** mittleres Tempo in m/min */ speed: number | null }
 export interface Training { id: string; plan: Plan; horse: string | null; /** Millisekunden seit 1970 */ start: number; phases: Done[]; finished: boolean; example?: boolean }
 
+/** Die ersten Trainings hatten m/s. Unter 20 m/min reitet niemand, daran sind sie zu erkennen. */
+export const inMinutes = (t: Training): Training => ({ ...t, phases: t.phases.map((d) => (d.speed !== null && d.speed < 20 ? { ...d, speed: d.speed * 60 } : d)) });
 export const kept = (d: Done) => d.kind === 'work' && d.to - d.from >= d.seconds * 0.95 && (d.inGait === null || d.inGait >= (d.to - d.from) * 0.8);
 export const keptRounds = (t: Training) => t.phases.filter(kept).length;
 

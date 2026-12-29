@@ -56,7 +56,7 @@ test('Kennungen, die als Dateiname gefährlich wären, fallen weg', async () => 
 });
 
 test('Boden, Pläne und Trainings kommen mit, Unfug darin nicht', async () => {
-  const good = TEMPLATES[2], t: Training = { id: 't-1', plan: good, horse: 'h1', start: 5, finished: true, phases: [{ kind: 'work', gait: 'canter', seconds: 240, pace: 400, round: 1, rounds: 3, from: 0, to: 240, inGait: 230, speed: 6.6 }] };
+  const good = TEMPLATES[2], t: Training = { id: 't-1', plan: good, horse: 'h1', start: 5, finished: true, phases: [{ kind: 'work', gait: 'canter', seconds: 240, pace: 400, round: 1, rounds: 3, from: 0, to: 240, inGait: 230, speed: 396 }] };
   const files = new MemoryFiles(), parts: Uint8Array[] = [];
   await files.append(rawName('a-1'), RAW); await files.writeText('a-1.auswertung.json', '{"duration":8}');
   await writeBackup({ horses: [{ id: 'h1', name: 'Luna' }], rides: [ride('a-1', { ground: { surface: 'grass', going: 'soft', at: { 60: 'firm', 90: 'lava' as never } } })], plans: [good, { ...good, id: 'zu-viel', repeats: 9999 }], trainings: [t, { ...t, id: 't-2', phases: [{ ...t.phases[0], to: 'x' as never }] }] }, files, async (p) => { parts.push(p.slice()); }, () => {});

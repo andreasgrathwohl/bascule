@@ -2,11 +2,11 @@ import { analyse } from 'bascule-auswertung';
 import { decode, readPage, toRaw } from 'bascule-auswertung/recording';
 import { expect, test } from 'vitest';
 import { byGround } from '../src/analysis/ground.ts';
-import { comparable } from '../src/analysis/insight.ts';
+import { comparable, toMetrics } from '../src/analysis/insight.ts';
 import { fading, intervalHeadline, intervals, intervalsOf, trainingOf } from '../src/analysis/intervals.ts';
 import { exampleRides } from '../src/demo/rides.ts';
 import type { Ride } from '../src/data/types.ts';
-import { phases, TEMPLATES, type Training } from '../src/training/plan.ts';
+import { inMinutes, phases, TEMPLATES, type Training } from '../src/training/plan.ts';
 
 const demos = exampleRides(Date.UTC(2026, 11, 20)), demo = demos.find((r) => r.id === 23)!, a = analyse(toRaw(decode(demo.pages.map((p) => readPage(p)!))));
 const ride = { id: 'r', sport: 3, horse: 'h', start: demo.startUnix * 1000, seconds: a.duration, state: 'ready' } as Ride;
@@ -14,7 +14,7 @@ const ride = { id: 'r', sport: 3, horse: 'h', start: demo.startUnix * 1000, seco
 test('drei gleich lange Galopps werden erkannt, der letzte mit kürzeren Sprüngen', () => {
   const d = intervals(a, null, ride.start)!;
   expect(d.pieces).toHaveLength(3);
-  for (const p of d.pieces) { expect(p.gait).toBe('canter'); expect(Math.abs(p.ridden - 80)).toBeLessThan(6); expect(Math.abs(p.speed! * 60 - 396)).toBeLessThan(16); }
+  for (const p of d.pieces) { expect(p.gait).toBe('canter'); expect(Math.abs(p.ridden - 80)).toBeLessThan(6); expect(Math.abs(p.speed! - 396)).toBeLessThan(16); }
   const f = fading(d.pieces)!;
   expect(Math.abs(f.speed!)).toBeLessThan(0.03);
   expect(f.stride!).toBeLessThan(-0.045); expect(f.stride!).toBeGreaterThan(-0.09); // 1,68 zu 1,80 Sprünge je Sekunde = 6,7 % kürzer
@@ -47,4 +47,13 @@ test('Boden: Vergleich im Ritt erst mit zwei Sorten, zwischen Ritten erst ab sec
   const five = [...Array(6)].map((_, i) => r(i + 1, 'good')).concat([...Array(5)].map((_, i) => r(10 + i, 'soft')));
   expect(comparable(now, five).length).toBe(11);
   expect(comparable(now, [...five, r(20, 'soft')]).every((x) => x.ground?.going === 'soft')).toBe(true);
+});
+
+test('Tempo ist überall m/min, auch bei alten Trainings', () => {
+  const m = toMetrics(a);
+  expect(Math.abs(m['canter.speed'] - 396)).toBeLessThan(12);
+  expect(Math.abs(m['walk.speed'] - 100)).toBeLessThan(12);
+  expect(Math.abs(a.course!.canterSpeed! - 396)).toBeLessThan(12);
+  const old = { phases: [{ speed: 6.6 }, { speed: 396 }, { speed: null }] } as Training;
+  expect(inMinutes(old).phases.map((p) => p.speed)).toEqual([396, 396, null]);
 });

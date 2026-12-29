@@ -54,7 +54,7 @@ export function findJumps(s: Signal, gaits: Span<Gait>[], raw: RawRide): Jump[] 
     const v = raw.speed?.filter((p) => p.t > takeoff - 1 && p.t < landing + 0.5).map((p) => p.v) ?? [];
     jumps.push({
       takeoff, landing, airTime: air / FS, height: height(s, a, b, Math.round(period * FS)),
-      width: v.length >= 3 ? (median(v) * air) / FS : null, landingG, approach: [],
+      width: v.length >= 3 ? (median(v) / 60) * (air / FS) : null, landingG, approach: [],
       // Auffangen und Abdrücken dauern zusammen etwa zwei Drittel eines Galoppsprungs.
       stridesSinceLast: gap < JUMP_LIMITS.lineS ? Math.max(0, Math.round(gap / period - 0.65)) : null,
     });

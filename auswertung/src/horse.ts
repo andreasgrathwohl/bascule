@@ -6,7 +6,7 @@ import type { Gait, Hand, RawRide, TrackPoint } from './types.ts';
 export interface Part { gait: Gait; s: number; hand: Hand; hz?: number; amp?: number; turn?: number; arena?: boolean; lead?: 'left' | 'right';
   /** Flugzeiten der Sprünge, `every` ganze Galoppsprünge dazwischen */
   jumps?: number[]; every?: number;
-  /** Tempo in m/s, nur für track() */
+  /** Tempo in m/min, nur für track() */
   v?: number }
 export interface Truth { takeoff: number; landing: number; height: number }
 export interface Options { seed?: number; noise?: number; bias?: number; gaps?: [number, number][]; hiccups?: number[]; asymmetry?: number }
@@ -19,7 +19,7 @@ const shape = (a: number) => -(Math.sin(a) + Math.sin(2 * a + 1) / 16);
 const LOW = Array.from({ length: 2000 }, (_, k) => k / 2000).reduce((b, p) => (shape(2 * Math.PI * p) < shape(2 * Math.PI * b) ? p : b), 0);
 /** Mittlere Höhe über dem tiefsten Punkt */
 const meanLevel = (amp: number, hz: number) => (-shape(2 * Math.PI * LOW) * amp * 9.81) / (2 * Math.PI * hz) ** 2;
-/** Auf und Ab, das dieses Pferd wirklich macht */
+/** Vertikale Bewegung, die dieses Pferd wirklich macht */
 export function trueRise(amp: number, hz: number) {
   const z = Array.from({ length: 2000 }, (_, k) => shape((2 * Math.PI * k) / 2000));
   return ((Math.max(...z) - Math.min(...z)) * amp * 9.81) / (2 * Math.PI * hz) ** 2;
@@ -97,7 +97,7 @@ export function track(parts: Part[], r: RawRide & { truth: Truth[]; starts: numb
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
   const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
   const hill = o.hill ?? (() => 0), n = o.noise ?? 1, end = r.index[r.index.length - 1] / r.rate, points: TrackPoint[] = [];
-  const NORMAL = { stand: 0, walk: 1.7, trot: 3.7, canter: 6.2 }, off = [0, 0, 0];
+  const NORMAL = { stand: 0, walk: 102, trot: 222, canter: 372 }, off = [0, 0, 0];
   let v = 0, east = 0, north = 0, d = 0, heading = 0.6;
   for (let k = 0, i = 0; k / 10 < end; k++) {
     const t = k / 10;
@@ -106,10 +106,10 @@ export function track(parts: Part[], r: RawRide & { truth: Truth[]; starts: numb
     v += ((p.v ?? NORMAL[p.gait]) - v) * 0.08;
     const now = v * (1 - ((o.jumpCost ?? 0) / (1.1 * Math.sqrt(Math.PI))) * jump), z = hill(d);
     heading += (((p.hand === 'left' ? 1 : p.hand === 'right' ? -1 : 0) * (p.turn ?? 3)) * Math.PI) / 1800;
-    east += now * 0.1 * Math.cos(heading); north += now * 0.1 * Math.sin(heading); d += now * 0.1;
+    east += (now / 600) * Math.cos(heading); north += (now / 600) * Math.sin(heading); d += now / 600;
     off.forEach((x, c) => { off[c] = x * 0.997 + gauss() * n * (c === 2 ? 0.2 : 0.09); }); // GPS-Fehler wandern langsam
     if ((o.gaps ?? []).some(([a, b]) => t >= a && t < b)) continue;
-    points.push({ t, east: east + off[0], north: north + off[1], height: 420 + z + off[2], v: Math.max(0, now + gauss() * 0.06 * n), up: (hill(d) - z) * 10 + gauss() * 0.12 * n, hAcc: 1.8, sAcc: 0.2 });
+    points.push({ t, east: east + off[0], north: north + off[1], height: 420 + z + off[2], v: Math.max(0, now + gauss() * 3.6 * n), up: (hill(d) - z) * 10 + gauss() * 0.12 * n, hAcc: 1.8, sAcc: 0.2 });
   }
   return { points, distance: d };
 }

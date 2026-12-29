@@ -12,7 +12,7 @@ export interface RawRide {
   gyro: ArrayLike<number>;
   /** ±80-g-Kanal um Stöße, falls vorhanden */
   high?: { index: number; g: ArrayLike<number> }[];
-  /** Tempo aus dem GPS in m/s, t in Sekunden ab der ersten Probe */
+  /** Tempo aus dem GPS in m/min, t in Sekunden ab der ersten Probe */
   speed?: { t: number; v: number }[];
   /** GPS-Punkte, t wie bei speed */
   track?: TrackPoint[];
@@ -20,27 +20,28 @@ export interface RawRide {
   leadReference?: LeadReference;
 }
 
-/** Meter ab dem ersten Punkt, m/s; up = Steigen. hAcc und sAcc: Genauigkeit, die das GPS selbst angibt */
+/** Meter ab dem ersten Punkt; v = Tempo in m/min; up = Steigen in m/s. hAcc und sAcc: Genauigkeit, die das GPS selbst angibt */
 export interface TrackPoint { t: number; east: number; north: number; height: number; v: number; up: number; hAcc: number; sAcc: number }
 
 export type Slope = 'up' | 'flat' | 'down';
 /** Zusammenhängende Galoppstrecke. from und to in ganzen Sekunden, Meter; missing = Sekunden ohne GPS */
 export interface Stretch { from: number; to: number; distance: number; missing: number; up: number; down: number; /** Länge des Galoppsprungs */ stride: number | null }
-/** at: Meter ab Beginn. before: Tempo im Anritt, m/s. lost: Sekunden, null = nicht bestimmbar */
+/** at: Meter ab Beginn. before: Tempo im Anritt, m/min. lost: Sekunden, null = nicht bestimmbar */
 export interface CourseJump { at: number; before: number | null; lost: number | null }
 /** Weg des Ritts, nur mit GPS. Listen haben einen Wert je Sekunde, null = kein Empfang */
 export interface Course {
   /** Meter nach Osten und Norden ab dem ersten Punkt */
   x: (number | null)[]; y: (number | null)[];
+  /** Tempo in m/min */
   v: (number | null)[];
   /** Höhe in Metern, Steigung 0.05 = 5 % */
   z: (number | null)[]; grade: (number | null)[];
   distance: number; up: number; down: number;
   missing: number;
-  /** Mittleres Galopptempo, m/s */
+  /** Mittleres Galopptempo, m/min */
   canterSpeed: number | null;
   stretches: Stretch[];
-  /** Galopp nach Steigung */
+  /** Galopp nach Steigung, speed in m/min */
   slopes: Partial<Record<Slope, { strides: number; speed: number; stride: number; perMinute: number }>>;
   /** Länge der Galoppsprünge spät gegen früh, bei gleichem Tempo und gleicher Steigung. -0.05 = 5 % kürzer */
   tiring: { change: number; strides: number } | null;
@@ -69,7 +70,7 @@ export interface Jump {
 
 export interface Movement {
   strides: number;
-  /** Auf und Ab je Stoß in Metern */
+  /** Vertikale Bewegung je Stoß in Metern */
   rise: number;
   /** Sekunden je Stoß, in denen der Rumpf fast schwerelos ist. Näherung für die Schwebephase */
   light: number;
@@ -119,6 +120,6 @@ export interface Analysis {
   /** Sekunden, in denen Fuß und Hand nicht zusammenpassen: Außen- oder falscher Galopp */
   counterCanter: number;
   leadReference: LeadReference | null;
-  /** Stärke des Auf und Ab in g, ein Wert je LEVEL_S Sekunden. null = keine Daten */
+  /** Stärke der vertikalen Bewegung in g, ein Wert je LEVEL_S Sekunden. null = keine Daten */
   level: (number | null)[];
 }

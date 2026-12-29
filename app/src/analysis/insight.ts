@@ -14,23 +14,26 @@ export interface MetricInfo { key: string; label: string; unit: string; digits: 
   /** Was eine Abweichung heißen kann. Nie ein Urteil, höchstens eine Frage an den Ritt. */
   ifHigher: string; ifLower: string }
 export const METRICS: MetricInfo[] = [
-  { key: 'tempo', label: 'Tempo', unit: '/min', digits: 0, scale: 1, higher: 'schneller', lower: 'langsamer', above: 'im Takt schneller', below: 'im Takt langsamer', certainty: 'gemessen',
+  { key: 'speed', label: 'Tempo', unit: 'm/min', digits: 0, scale: 1, higher: 'schneller', lower: 'langsamer', above: 'schneller', below: 'langsamer', certainty: 'gemessen', source: 'gps',
+    what: 'Wie viele Meter ihr in dieser Gangart in einer Minute zurücklegt.', affects: 'Vor allem, was du geritten bist. Dazu Boden, Wendungen und Platzgröße.',
+    ifHigher: 'Ihr wart schneller unterwegs als sonst. War das so geplant?', ifLower: 'Ihr wart langsamer unterwegs als sonst. War das so geplant?' },
+  { key: 'cadence', label: 'Frequenz', unit: '/min', digits: 0, scale: 1, higher: 'schneller', lower: 'langsamer', above: 'im Takt schneller', below: 'im Takt langsamer', certainty: 'gemessen',
     what: 'Wie viele Tritte, Schritte oder Galoppsprünge das Pferd in einer Minute macht.', affects: 'Eile, Müdigkeit, Versammlung, Verstärkung und der Boden.',
     ifHigher: 'Kann Eile sein oder mehr Fleiß. Hat es sich hastig angefühlt?', ifLower: 'Kann Ruhe oder Versammlung sein, aber auch Müdigkeit.' },
   { key: 'steady', label: 'Gleichmäßig', unit: '%', digits: 0, scale: 100, higher: 'gleichmäßiger', lower: 'unregelmäßiger', above: 'gleichmäßiger', below: 'unregelmäßiger', certainty: 'gemessen',
     what: 'Anteil der Tritte, die höchstens 6 % vom eigenen Takt der Nachbartritte abweichen. Übergänge und Sprünge zählen nicht mit.', affects: 'Stolpern, Scheuen, enge Wendungen, Anlehnung und Boden.',
     ifHigher: 'Das Pferd hielt seinen Takt länger als sonst.', ifLower: 'Kann am Boden liegen, an Ablenkung oder Stolpern. Wo es war, zeigt der Takt.' },
-  { key: 'rise', label: 'Auf und Ab', unit: 'cm', digits: 1, scale: 100, higher: 'höher', lower: 'flacher', above: 'höher', below: 'flacher', certainty: 'geschätzt',
+  { key: 'rise', label: 'Vertikale Bewegung', unit: 'cm', digits: 1, scale: 100, higher: 'höher', lower: 'flacher', above: 'höher', below: 'flacher', certainty: 'geschätzt',
     what: 'Wie weit sich der Rumpf am Gurt bei jedem Tritt hebt und senkt.', affects: 'Schwung, Tempo, Versammlung, Boden und wie fest der Gurt sitzt.',
     ifHigher: 'Kann mehr Schwung sein oder ein anderer Boden. Vergleich es mit dem Tempo.', ifLower: 'Kann weniger Schwung sein, tiefer Boden oder Müdigkeit.' },
   { key: 'light', label: 'Schwebephase', unit: 's', digits: 2, scale: 1, higher: 'länger', lower: 'kürzer', above: 'mit längerer Schwebe', below: 'mit kürzerer Schwebe', certainty: 'geschätzt',
     what: 'Zeit je Tritt, in der der Rumpf fast schwerelos ist. Eine Näherung: Die Hufe selbst sieht der Sensor nicht.', affects: 'Schwung und Versammlung, Tempo und Boden.',
-    ifHigher: 'Der Rumpf war länger in der Luft. Das geht oft mit mehr Auf und Ab einher.', ifLower: 'Der Rumpf war kürzer in der Luft als sonst.' },
+    ifHigher: 'Der Rumpf war länger in der Luft. Das geht oft mit mehr vertikaler Bewegung einher.', ifLower: 'Der Rumpf war kürzer in der Luft als sonst.' },
   { key: 'symmetry', label: 'Gleichmaß der Tritte', unit: '%', digits: 0, scale: 100, higher: 'gleichmäßiger', lower: 'ungleicher', above: 'gleichmäßiger', below: 'ungleicher', certainty: 'geschätzt',
     what: 'Wie ähnlich sich die beiden Tritthälften im Trab sind. Welches Bein anders tritt, sagt der Wert nicht.', affects: 'Leichttraben senkt ihn immer. Auch Sitz, Sattel, Boden und das Pferd selbst.',
     ifHigher: 'Beide Tritthälften waren ähnlicher als sonst. Oft liegt das an mehr Aussitzen.', ifLower: 'Oft liegt es am Leichttraben. Bleibt es über mehrere Ritte, lass das Pferd ansehen.' },
   { key: 'nod', label: 'Wippen im Galopp', unit: '°', digits: 1, scale: 1, higher: 'mehr', lower: 'weniger', above: 'mit mehr Wippen', below: 'mit weniger Wippen', certainty: 'geschätzt',
-    what: 'Um wie viel Grad der Rumpf in jedem Galoppsprung vorn auf und ab kippt.', affects: 'Versammlung, Tempo, bergauf oder bergab.',
+    what: 'Um wie viel Grad der Rumpf in jedem Galoppsprung nach vorn und hinten kippt.', affects: 'Versammlung, Tempo, bergauf oder bergab.',
     ifHigher: 'Der Rumpf kippte stärker als sonst.', ifLower: 'Der Rumpf blieb ruhiger als sonst.' },
 ];
 const STEP = { walk: 'Schritte', trot: 'Tritte', canter: '' }; // „Sprünge“ hieße hier zweierlei
@@ -38,18 +41,23 @@ const STEP = { walk: 'Schritte', trot: 'Tritte', canter: '' }; // „Sprünge“
 export const german = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
 export const show = (m: MetricInfo, v: number, gait?: Moving) => {
   // Gerechnet wird in ganzen Abläufen; gezählt werden im Sattel Tritte, zwei je Ablauf.
-  if (m.key === 'tempo' && gait) return `${german(v * (gait === 'canter' ? 1 : 2), 0)} ${STEP[gait]}/min`;
+  if (m.key === 'cadence' && gait) return `${german(v * (gait === 'canter' ? 1 : 2), 0)} ${STEP[gait]}/min`;
   if (m.key === 'light' && v < 0.01) return 'kaum messbar';
   return `${german(v * m.scale, m.digits)}${m.unit === '°' ? '' : ' '}${m.unit}`;
 };
 /** Bereich ohne doppelte Einheit: „3,9 bis 4,3 cm“ */
 export const showRange = (m: MetricInfo, u: Usual, gait?: Moving) => { const a = show(m, u.low, gait), b = show(m, u.high, gait); return a === b ? a : m.key === 'light' && u.low < 0.01 ? `bis ${b}` : `${a.replace(/[\s°].*$/, '')} bis ${b}`; };
 
+/** Mittleres Tempo in m/min, ohne die Sekunden an den Übergängen. null ohne GPS oder unter 15 Sekunden */
+function speedIn(a: Analysis, gait: Moving): number | null {
+  const v = a.course ? a.gaits.filter((g) => g.value === gait).flatMap((g) => a.course!.v.slice(Math.ceil(g.from) + 2, Math.max(0, Math.floor(g.to) - 2))).filter((x): x is number => x !== null) : [];
+  return v.length >= 15 ? v.reduce((s, x) => s + x, 0) / v.length : null;
+}
 export function toMetrics(a: Analysis): Metrics {
   const out: Metrics = {};
   for (const g of GAITS) {
     const r = a.rhythm[g], m = a.movement[g], add = (k: string, v: number | null | undefined) => { if (v !== null && v !== undefined && Number.isFinite(v)) out[`${g}.${k}`] = v; };
-    add('tempo', r?.perMinute); add('steady', r?.steady); add('rise', m?.rise); add('light', m?.light); add('symmetry', m?.symmetry); add('nod', m?.nod);
+    add('speed', speedIn(a, g)); add('cadence', r?.perMinute); add('steady', r?.steady); add('rise', m?.rise); add('light', m?.light); add('symmetry', m?.symmetry); add('nod', m?.nod);
   }
   return out;
 }
@@ -81,14 +89,15 @@ export function usual(key: string, before: Ride[]): Usual | null {
  * Kleinster Abstand, ab dem ein Wert auffällt, in Einheiten der Rechnung.
  * Annahmen, bis zwei Sensoren nebeneinander gemessen haben (APP.md §8).
  */
-export const MARGIN: Record<string, number> = { tempo: 1.5, steady: 0.03, rise: 0.006, light: 0.015, symmetry: 0.03, nod: 0.7 };
+export const MARGIN: Record<string, number> = { speed: 20, cadence: 1.5, steady: 0.03, rise: 0.006, light: 0.015, symmetry: 0.03, nod: 0.7 };
 
 export interface Finding { gait: Moving; metric: MetricInfo; value: number; usual: Usual; direction: 'higher' | 'lower'; strength: number }
 export function findings(metrics: Metrics, before: Ride[]): Finding[] {
   const out: Finding[] = [];
   for (const gait of GAITS) for (const metric of METRICS) {
     const value = metrics[`${gait}.${metric.key}`], u = usual(`${gait}.${metric.key}`, before);
-    if (value === undefined || !u) continue;
+    // Im Gelände meldet schon das Galopptempo dasselbe.
+    if (value === undefined || !u || (metric.key === 'speed' && gait === 'canter' && metrics['cross.pace'] !== undefined)) continue;
     const away = Math.max(value - u.high, u.low - value), margin = MARGIN[metric.key];
     if (away > margin) out.push({ gait, metric, value, usual: u, direction: value > u.high ? 'higher' : 'lower', strength: away / margin });
   }

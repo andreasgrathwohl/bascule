@@ -19,7 +19,7 @@ for (const r of rides(readFileSync(file), at > 0 ? Number(process.argv[at + 1]) 
     console.log(`  ${NAME[g].padEnd(9)}${[time(t.left), time(t.right), time(t.straight), q ? q.perMinute.toFixed(0) : '–', q ? `${(q.steady * 100).toFixed(0)} %` : '–'].map((v) => v.padStart(9)).join('')}`);
   }
   console.log(`  Verlauf: ${a.gaits.map((s) => `${NAME[s.value]} ab ${time(s.from)}`).join(', ')}`);
-  for (const [g, m] of Object.entries(a.movement)) console.log(`  Bewegung im ${NAME[g]}: ${de(m.rise * 100, 1)} cm auf und ab, ${de(m.light, 2)} s fast schwerelos${m.symmetry === null ? '' : `, Gleichmaß ${(m.symmetry * 100).toFixed(0)} %`}${m.nod === null ? '' : `, Nicken ${de(m.nod, 1)}°`}`);
+  for (const [g, m] of Object.entries(a.movement)) console.log(`  Bewegung im ${NAME[g]}: ${de(m.rise * 100, 1)} cm vertikal, ${de(m.light, 2)} s fast schwerelos${m.symmetry === null ? '' : `, Gleichmaß ${(m.symmetry * 100).toFixed(0)} %`}${m.nod === null ? '' : `, Nicken ${de(m.nod, 1)}°`}`);
   if (a.leads.length) console.log(`  Galopp: ${a.leads.map((l) => `${l.value === 'left' ? 'links' : 'rechts'} ab ${time(l.from)}`).join(', ')}; Außengalopp ${time(a.counterCanter)}`);
   a.jumps.forEach((j, i) => console.log(`  Sprung ${i + 1} bei ${time(j.takeoff)}: Höhe ${j.height === null ? 'unklar' : `${de(j.height, 2)} m`}${j.width === null ? '' : `, Weite ${de(j.width, 1)} m`}, Landestoß ${de(j.landingG, 1)} g${j.stridesSinceLast === null ? '' : `, ${j.stridesSinceLast} Galoppsprünge seit dem letzten`}`));
   for (const [g, q] of Object.entries(a.rhythm)) if (q.losses.length) console.log(`  Takt verloren im ${NAME[g]}: ${q.losses.map(time).join(', ')}`);

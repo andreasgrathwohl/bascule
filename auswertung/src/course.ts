@@ -2,15 +2,15 @@
 import { median } from './rhythm.ts';
 import type { Course, CourseJump, Gait, Jump, RawRide, Slope, Span, Stride, Stretch, TrackPoint } from './types.ts';
 
-/** Annahmen, bis echte Geländeritte vorliegen. */
+/** Annahmen, bis echte Geländeritte vorliegen. Tempo durchgehend in m/min. */
 export const COURSE_LIMITS = {
   /** Punkte, deren Ort oder Tempo schlechter ist, zählen nicht */
-  placeM: 15, speedMs: 0.8,
+  placeM: 15, accuracyMs: 0.8,
   /** Kürzere Aussetzer werden überbrückt */
   bridgeS: 4,
   /** Darunter steht das Pferd, das GPS zittert nur */
-  standMs: 0.3,
-  /** Mittel über ±so viele Sekunden, in dem die GPS-Höhe die Auf-und-ab-Geschwindigkeit nachführt */
+  stand: 18,
+  /** Mittel über ±so viele Sekunden, in dem die GPS-Höhe das Steigen und Sinken nachführt */
   heightS: 45,
   /** Steigung über ±so viele Meter Weg, ab diesem Wert gilt es als bergauf oder bergab */
   slopeM: 25, slope: 0.03,
@@ -19,7 +19,7 @@ export const COURSE_LIMITS = {
   /** Kürzere Unterbrechungen gehören zur selben Galoppstrecke, kürzere Strecken zählen nicht */
   joinS: 10, stretchM: 100,
   /** Verglichen wird früh gegen spät nur bei so ähnlichem Tempo */
-  pairMs: 0.5,
+  pair: 30,
   leastStrides: 20,
 };
 const L = COURSE_LIMITS;
@@ -40,7 +40,7 @@ function seconds(track: TrackPoint[], n: number, pick: (p: TrackPoint) => number
 }
 
 /**
- * Höhe: Das Auf und Ab misst das GPS als Geschwindigkeit viel ruhiger als die
+ * Höhe: Steigen und Sinken misst das GPS viel ruhiger als die
  * Höhe selbst. Aufsummiert läuft es aber weg. Deshalb kommt das Schnelle aus der
  * Geschwindigkeit und das Langsame aus der Höhe.
  */
@@ -64,13 +64,13 @@ function heights(track: TrackPoint[], n: number): (number | null)[] {
 }
 
 export function measureCourse(raw: RawRide, duration: number, gaits: Span<Gait>[], strides: Stride[], jumps: Jump[]): Course | null {
-  const track = (raw.track ?? []).filter((p) => p.hAcc <= L.placeM && p.sAcc <= L.speedMs), n = Math.ceil(duration);
-  const v = seconds(track, n, (p) => p.v).map((x) => (x !== null && x < L.standMs ? 0 : x)), covered = v.filter((x) => x !== null).length;
+  const track = (raw.track ?? []).filter((p) => p.hAcc <= L.placeM && p.sAcc <= L.accuracyMs), n = Math.ceil(duration);
+  const v = seconds(track, n, (p) => p.v).map((x) => (x !== null && x < L.stand ? 0 : x)), covered = v.filter((x) => x !== null).length;
   if (covered < 30) return null;
   const x = seconds(track, n, (p) => p.east), y = seconds(track, n, (p) => p.north), z = heights(track, n);
   // Weg aus dem Tempo: genauer als die Summe zitternder Punkte.
   const d = new Float64Array(n + 1);
-  for (let k = 0; k < n; k++) d[k + 1] = d[k] + (v[k] ?? 0);
+  for (let k = 0; k < n; k++) d[k + 1] = d[k] + (v[k] ?? 0) / 60;
   const at = (k: number) => (d[k] + d[k + 1]) / 2;
 
   const grade: (number | null)[] = Array(n).fill(null);
@@ -102,8 +102,8 @@ export function measureCourse(raw: RawRide, duration: number, gaits: Span<Gait>[
 
   // Jeder Galoppsprung mit seinem Tempo. In der Nähe eines Sprungs gilt keins von beiden.
   const own = strides.filter((s) => s.gait === 'canter' && !jumps.some((j) => s.t > j.takeoff - 1.5 && s.t < j.landing + 1.5))
-    .map((s) => ({ t: s.t, k: Math.min(n - 1, Math.floor(s.t)), duration: s.duration })).filter((s) => (v[s.k] ?? 0) > 1)
-    .map((s) => ({ ...s, v: v[s.k]!, length: v[s.k]! * s.duration, slope: slopeAt(s.k) }));
+    .map((s) => ({ t: s.t, k: Math.min(n - 1, Math.floor(s.t)), duration: s.duration })).filter((s) => (v[s.k] ?? 0) > 60)
+    .map((s) => ({ ...s, v: v[s.k]!, length: (v[s.k]! / 60) * s.duration, slope: slopeAt(s.k) }));
 
   const canter = gaits.filter((g) => g.value === 'canter'), joined: { from: number; to: number }[] = [];
   for (const g of canter) { const last = joined.at(-1); if (last && g.from - last.to < L.joinS) last.to = g.to; else joined.push({ from: g.from, to: g.to }); }
@@ -119,10 +119,10 @@ export function measureCourse(raw: RawRide, duration: number, gaits: Span<Gait>[
     const s = own.filter((q) => q.slope === w);
     if (s.length >= L.leastStrides) slopes[w] = { strides: s.length, speed: avg(s.map((q) => q.v)), stride: median(s.map((q) => q.length)), perMinute: 60 / median(s.map((q) => q.duration)) };
   }
-  const canterV = v.filter((q, k): q is number => q !== null && q > 1 && canter.some((g) => k + 0.5 >= g.from && k + 0.5 < g.to));
+  const canterV = v.filter((q, k): q is number => q !== null && q > 60 && canter.some((g) => k + 0.5 >= g.from && k + 0.5 < g.to));
   const all = climbed(0, n);
   return {
-    x: x.map((q) => (q === null ? null : round(q, 1))), y: y.map((q) => (q === null ? null : round(q, 1))), v: v.map((q) => (q === null ? null : round(q, 2))), z: z.map((q) => (q === null ? null : round(q, 1))), grade: grade.map((q) => (q === null ? null : round(q, 3))),
+    x: x.map((q) => (q === null ? null : round(q, 1))), y: y.map((q) => (q === null ? null : round(q, 1))), v: v.map((q) => (q === null ? null : round(q, 1))), z: z.map((q) => (q === null ? null : round(q, 1))), grade: grade.map((q) => (q === null ? null : round(q, 3))),
     distance: d[n], up: all.up, down: all.down, missing: n - covered, canterSpeed: canterV.length >= 20 ? median(canterV) : null,
     stretches, slopes, tiring: tiring(own), jumps: jumps.map((j, i) => cost(track, jumps, j, i, d)),
   };
@@ -132,7 +132,7 @@ export function measureCourse(raw: RawRide, duration: number, gaits: Span<Gait>[
 function tiring(own: { v: number; length: number; slope: Slope | null }[]): Course['tiring'] {
   const known = own.filter((s) => s.slope !== null), third = Math.floor(known.length / 3);
   if (third < L.leastStrides) return null;
-  const sort = (l: typeof known) => { const by = new Map<string, number[]>(); for (const s of l) { const k = `${s.slope}${Math.round(s.v / L.pairMs)}`; by.set(k, [...(by.get(k) ?? []), s.length / s.v]); } return by; };
+  const sort = (l: typeof known) => { const by = new Map<string, number[]>(); for (const s of l) { const k = `${s.slope}${Math.round(s.v / L.pair)}`; by.set(k, [...(by.get(k) ?? []), s.length / s.v]); } return by; };
   const early = sort(known.slice(0, third)), late = sort(known.slice(-third));
   let sum = 0, weight = 0;
   for (const [k, e] of early) { const l = late.get(k); if (!l || e.length < 5 || l.length < 5) continue; const w = Math.min(e.length, l.length); sum += w * (median(l) / median(e) - 1); weight += w; }
@@ -147,9 +147,9 @@ function cost(track: TrackPoint[], all: Jump[], j: Jump, i: number, d: Float64Ar
   const far = near(j.takeoff - 6, j.takeoff - 3), after = near(j.landing + 3, j.landing + 6), mid = near(j.takeoff - 3, j.landing + 3), need = (s: number) => s * 5;
   const alone = (i === 0 || j.takeoff - all[i - 1].landing > 9) && (i === all.length - 1 || all[i + 1].takeoff - j.landing > 9);
   const before = far.length >= need(3) ? avg(far.map((p) => p.v)) : null;
-  if (!alone || before === null || before < 2 || after.length < need(3) || mid.length < need(6)) return { at, before, lost: null };
+  if (!alone || before === null || before < 120 || after.length < need(3) || mid.length < need(6)) return { at, before, lost: null };
   const v1 = avg(after.map((p) => p.v)), len = j.landing - j.takeoff + 6;
   // Übergang oder Tempowechsel: Dann ist nicht der Sprung die Ursache.
-  if (v1 < 2 || v1 > 1.2 * before || v1 < before / 1.2) return { at, before, lost: null };
+  if (v1 < 120 || v1 > 1.2 * before || v1 < before / 1.2) return { at, before, lost: null };
   return { at, before, lost: avg(mid.map((p) => 1 - p.v / (before + ((v1 - before) * (p.t - j.takeoff + 3)) / len))) * len };
 }

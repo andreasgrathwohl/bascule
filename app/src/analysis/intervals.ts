@@ -3,7 +3,7 @@ import type { Analysis } from 'bascule-auswertung';
 import type { Ride } from '../data/types.ts';
 import type { Training } from '../training/plan.ts';
 
-export interface Piece { from: number; to: number; gait: 'trot' | 'canter'; /** Sekunden wirklich in dieser Gangart */ ridden: number; planned: number | null; pace: number | null; /** m/s */ speed: number | null; /** Meter je Galoppsprung, im Trab je Trabtritt-Paar */ stride: number | null; perMinute: number | null }
+export interface Piece { from: number; to: number; gait: 'trot' | 'canter'; /** Sekunden wirklich in dieser Gangart */ ridden: number; planned: number | null; pace: number | null; /** m/min */ speed: number | null; /** Meter je Galoppsprung, im Trab je Trabtritt-Paar */ stride: number | null; perMinute: number | null }
 export interface Intervals { pieces: Piece[]; training: Training | null }
 
 export function trainingOf(ride: Ride, all: Training[]): Training | null {
@@ -16,7 +16,7 @@ function measure(a: Analysis, from: number, to: number, gait: Piece['gait']): Pi
   // Anreiten und Durchparieren gehören nicht zum Tempo des Intervalls.
   const inner = own.map(([x, y]) => [x + 4, y - 4]).filter(([x, y]) => y > x), inside = (t: number) => inner.some(([x, y]) => t >= x && t < y);
   const v = a.course?.v.filter((x, i): x is number => x !== null && inside(i)) ?? [], q = a.strides.filter((s) => s.gait === gait && inside(s.t)), each = q.length >= 10 ? q.reduce((s, x) => s + x.duration, 0) / q.length : null, speed = v.length >= 10 ? v.reduce((s, x) => s + x, 0) / v.length : null;
-  return { ridden, speed, perMinute: each && 60 / each, stride: speed !== null && each ? speed * each : null };
+  return { ridden, speed, perMinute: each && 60 / each, stride: speed !== null && each ? (speed / 60) * each : null };
 }
 
 export const DETECT = { least: 60, pauseS: 25, alike: 1.4, count: 3 };

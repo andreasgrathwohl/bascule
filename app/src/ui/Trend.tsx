@@ -17,7 +17,7 @@ const CHOICES: Choice[] = [
 
 /** Auf dem Tablet stehen diese Werte gleich nebeneinander, auf dem Handy wählt man einen. */
 const FIRST: Record<number, string[]> = {
-  1: ['trot.rise', 'trot.steady', 'trot.symmetry', 'canter.rise', 'canter.steady', 'walk.tempo'],
+  1: ['trot.rise', 'trot.steady', 'trot.symmetry', 'canter.rise', 'canter.steady', 'walk.cadence'],
   2: ['jump.landing', 'jump.height', 'jump.air', 'jump.last', 'canter.steady', 'canter.rise'],
   3: ['cross.stride', 'cross.pace', 'cross.canter', 'cross.distance', 'cross.lost', 'cross.climb'],
 };

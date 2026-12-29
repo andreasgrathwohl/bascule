@@ -117,15 +117,15 @@ export function rides(buf: Uint8Array, step = PAGE) {
   return [...by].sort((a, b) => a[0] - b[0]).map(([id, pages]) => ({ id, pages: pages.length, ...decode(pages) }));
 }
 
-/** Für die Auswertung. GPS-Tempo und Spur kommen auf die Zeit der Proben, ungenaue Punkte fallen weg. */
+/** Für die Auswertung. Ab hier ist Tempo immer m/min; das GPS liefert m/s. GPS-Tempo und Spur kommen auf die Zeit der Proben, ungenaue Punkte fallen weg. */
 export function toRaw(ride: Recording): RawRide {
   const t = timeline(ride), raw: RawRide = { rate: t?.rate ?? ride.meta?.odr ?? 480, index: ride.index, acc: ride.acc, gyro: ride.gyro, high: ride.highG };
   if (t && ride.index.length) {
     const start = t.at(ride.index[0]);
-    raw.speed = ride.gnss.filter((g) => g.fix >= 3 && g.sAcc < 1).map((g) => ({ t: (g.rxUs - start) / 1e6, v: Math.hypot(g.velN, g.velE) }));
+    raw.speed = ride.gnss.filter((g) => g.fix >= 3 && g.sAcc < 1).map((g) => ({ t: (g.rxUs - start) / 1e6, v: Math.hypot(g.velN, g.velE) * 60 }));
     const good = ride.gnss.filter((g) => g.fix >= 3), zero = good.find((g) => g.hAcc < 5) ?? good[0];
     const M = 111_195, side = zero ? Math.cos((zero.lat * Math.PI) / 180) * M : 0;
-    raw.track = good.map((g) => ({ t: (g.rxUs - start) / 1e6, east: (g.lon - zero.lon) * side, north: (g.lat - zero.lat) * M, height: g.height, v: Math.hypot(g.velN, g.velE), up: -g.velD, hAcc: g.hAcc, sAcc: g.sAcc }));
+    raw.track = good.map((g) => ({ t: (g.rxUs - start) / 1e6, east: (g.lon - zero.lon) * side, north: (g.lat - zero.lat) * M, height: g.height, v: Math.hypot(g.velN, g.velE) * 60, up: -g.velD, hAcc: g.hAcc, sAcc: g.sAcc }));
   }
   return raw;
 }

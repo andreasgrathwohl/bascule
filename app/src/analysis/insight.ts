@@ -14,7 +14,7 @@ export interface MetricInfo { key: string; label: string; unit: string; digits: 
   /** Was eine Abweichung heißen kann. Nie ein Urteil, höchstens eine Frage an den Ritt. */
   ifHigher: string; ifLower: string }
 export const METRICS: MetricInfo[] = [
-  { key: 'tempo', label: 'Tempo der Tritte', unit: '/min', digits: 0, scale: 1, higher: 'schneller', lower: 'langsamer', above: 'im Takt schneller', below: 'im Takt langsamer', certainty: 'gemessen',
+  { key: 'tempo', label: 'Tempo', unit: '/min', digits: 0, scale: 1, higher: 'schneller', lower: 'langsamer', above: 'im Takt schneller', below: 'im Takt langsamer', certainty: 'gemessen',
     what: 'Wie viele Tritte, Schritte oder Galoppsprünge das Pferd in einer Minute macht.', affects: 'Eile, Müdigkeit, Versammlung, Verstärkung und der Boden.',
     ifHigher: 'Kann Eile sein oder mehr Fleiß. Hat es sich hastig angefühlt?', ifLower: 'Kann Ruhe oder Versammlung sein, aber auch Müdigkeit.' },
   { key: 'steady', label: 'Gleichmäßig', unit: '%', digits: 0, scale: 100, higher: 'gleichmäßiger', lower: 'unregelmäßiger', above: 'gleichmäßiger', below: 'unregelmäßiger', certainty: 'gemessen',
@@ -22,7 +22,7 @@ export const METRICS: MetricInfo[] = [
     ifHigher: 'Das Pferd hielt seinen Takt länger als sonst.', ifLower: 'Tippe unter „Takt“ auf die Zeiten und sieh nach, wo es passiert ist.' },
   { key: 'rise', label: 'Auf und Ab', unit: 'cm', digits: 1, scale: 100, higher: 'höher', lower: 'flacher', above: 'höher', below: 'flacher', certainty: 'geschätzt',
     what: 'Wie weit sich der Rumpf am Gurt bei jedem Tritt hebt und senkt.', affects: 'Schwung, Tempo, Versammlung, Boden und wie fest der Gurt sitzt.',
-    ifHigher: 'Kann mehr Schwung sein oder ein anderer Boden. Vergleich es mit dem Tempo der Tritte.', ifLower: 'Kann weniger Schwung sein, tiefer Boden oder Müdigkeit.' },
+    ifHigher: 'Kann mehr Schwung sein oder ein anderer Boden. Vergleich es mit dem Tempo.', ifLower: 'Kann weniger Schwung sein, tiefer Boden oder Müdigkeit.' },
   { key: 'light', label: 'Schwebephase', unit: 's', digits: 2, scale: 1, higher: 'länger', lower: 'kürzer', above: 'mit längerer Schwebe', below: 'mit kürzerer Schwebe', certainty: 'geschätzt',
     what: 'Zeit je Tritt, in der der Rumpf fast schwerelos ist. Eine Näherung: Die Hufe selbst sieht der Sensor nicht.', affects: 'Schwung und Versammlung, Tempo und Boden.',
     ifHigher: 'Der Rumpf war länger in der Luft. Das geht oft mit mehr Auf und Ab einher.', ifLower: 'Der Rumpf war kürzer in der Luft als sonst.' },
@@ -33,7 +33,7 @@ export const METRICS: MetricInfo[] = [
     what: 'Um wie viel Grad der Rumpf in jedem Galoppsprung vorn auf und ab kippt.', affects: 'Versammlung, Tempo, bergauf oder bergab.',
     ifHigher: 'Der Rumpf kippte stärker als sonst.', ifLower: 'Der Rumpf blieb ruhiger als sonst.' },
 ];
-const STEP = { walk: 'Schritte', trot: 'Tritte', canter: 'Sprünge' };
+const STEP = { walk: 'Schritte', trot: 'Tritte', canter: '' }; // „Sprünge“ hieße hier zweierlei
 
 export const german = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
 export const show = (m: MetricInfo, v: number, gait?: Moving) => {

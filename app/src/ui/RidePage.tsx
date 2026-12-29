@@ -117,7 +117,7 @@ const CLIP = 0.14, LIMIT = 0.06;
 function Beat({ a, gait, jump }: { a: Analysis; gait: Moving; jump: (s: number) => void }) {
   const r = a.rhythm[gait], own = useMemo(() => a.strides.filter((s) => s.gait === gait && s.deviation !== null), [a, gait]), sides = useMemo(() => steadyByHand(a, gait), [a, gait]);
   if (!r) return null;
-  const y = (d: number) => 50 - Math.max(-CLIP, Math.min(CLIP, d)) * 250, name = gait === 'canter' ? 'Sprüngen' : gait === 'trot' ? 'Tritten' : 'Schritten';
+  const y = (d: number) => 50 - Math.max(-CLIP, Math.min(CLIP, d)) * 250, name = gait === 'canter' ? 'Galoppsprüngen' : gait === 'trot' ? 'Tritten' : 'Schritten';
   return <section className="section"><h2>Takt</h2>
     <p className="lead">{Math.round(r.steady * 100)} von 100 {name} im Takt{sides.left !== null && sides.right !== null && Math.abs(sides.left - sides.right) >= 0.02 ? `, links ${german(sides.left * 100, 0)}, rechts ${german(sides.right * 100, 0)}` : sides.left !== null && sides.right !== null ? ', auf beiden Händen gleich' : ''}.</p>
     <Chart height={116} label="Abweichung jedes Tritts vom eigenen Takt über die Zeit">{(w) => {

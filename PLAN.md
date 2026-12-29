@@ -30,7 +30,7 @@ Mit „Annahme“ Markiertes ist geschätzt, nicht angeboten oder gemessen.
 
 | Posten | ca. |
 |---|---|
-| Entwicklungsboard und GPS-Modul | 40–60 € |
+| Entwicklungsboard mit Modulen, davon GPS 45–60 € | 125–160 € |
 | Eigene Platine, 5 Geräte je Runde | 750–1.250 € |
 | Gegenlesen des Entwurfs durch Fachperson | 300–1.000 € |
 | Apple-Entwicklerkonto (iPhone/iPad) | 99 $ im Jahr |
@@ -58,12 +58,11 @@ Mit „Annahme“ Markiertes ist geschätzt, nicht angeboten oder gemessen.
 
 ### Zum Entwickeln vorab
 
-M5Stack Capsule (ESP32-S3 mit Bewegungssensor und Akku, 40 × 24 × 16 mm,
-18,6 g) plus M5 GPS Unit v1.1. Damit entstehen Firmware und App, bevor die
-Platine da ist. Ihr Kartenschacht bleibt leer. Sensor- und GPS-Treiber werden
-später auf die eigenen Bauteile umgestellt.
+ESP32-S3-DevKitC-1 mit Einzelmodulen, die dieselben Bauteile tragen wie die Platine.
+Bestellliste und Verdrahtung: [docs/ENTWICKLUNGSBOARD.md](docs/ENTWICKLUNGSBOARD.md).
 
-Ausgeschieden: T-Beam Supreme (114 × 33 × 28 mm, Speicherkarte, Akku im
+Ausgeschieden: M5Stack Capsule (anderer Bewegungssensor, kein ±80-g-Kanal, speichert
+nur auf Karte), T-Beam Supreme (114 × 33 × 28 mm, Speicherkarte, Akku im
 Federhalter).
 
 ## 4. Das Gehäuse

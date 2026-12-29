@@ -1,8 +1,8 @@
 # Bascule – Plan für die App
 
 Entwurf der Bildschirme (bedienbar): <https://claude.ai/artifact/R7k7eRKTg2eN91vonjGSNb>
-Stand: 2026-12-29. Von der Oberfläche gibt es noch keinen Code; die Auswertung hat
-begonnen ([auswertung/](auswertung)): Gangart, Hand,
+Stand: 2026-12-29. Das Gerüst steht ([app/](app)): Pferde, Übertragung vom
+Sensor, Rittliste und Dressurseite. Die Auswertung ([auswertung/](auswertung)) kann Gangart, Hand,
 Takt, Bewegung, Sprünge und Links-/Rechtsgalopp, geprüft nur an künstlichen Ritten.
 
 ## 1. Worum es geht
@@ -153,8 +153,9 @@ Seiten vom Sensor → prüfen → Proben mit Uhrzeit → Lage des Sensors bestim
 
 React, TypeScript und Capacitor für iPhone, iPad, Android; Bluetooth über
 `bluetooth-le`. Auswertung als eigenes Paket ohne Oberfläche in einem
-Hintergrund-Thread, am PC mit denselben Dateien prüfbar. Kopfdaten und Tritte in
-SQLite, Rohdaten als Datei je Ritt. Kein Server, kein Konto. Sicherung und
+Hintergrund-Thread, am PC mit denselben Dateien prüfbar. Eine
+JSON-Datei für Pferde und Ritte, je Ritt eine Datei mit Rohdaten und eine mit der
+Auswertung; für einen Stall reicht das ohne Datenbank. Kein Server, kein Konto. Sicherung und
 Umzug zwischen Handy und Tablet als eine Datei.
 
 Eine Stunde sind rund 26 MB. Wie lange Bluetooth dafür braucht, zeigt erst

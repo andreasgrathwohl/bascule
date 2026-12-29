@@ -1,7 +1,7 @@
 # Aufzeichnung und Bluetooth, Fassung 1
 
 Verbindlich ist der Code: `firmware/components/bsc_core/include/bsc_format.h`.
-Gelesen wird mit `tools/ritt.mjs`, dieselbe Logik zieht später in die App um.
+Gelesen wird in App und Werkzeugen mit `auswertung/src/recording.ts`.
 Alle Zahlen little-endian.
 
 ## Seiten

@@ -8,6 +8,7 @@ nichts nach (`IDF_COMPONENT_MANAGER=0`).
 | Kern am PC prüfen | `make -C test` |
 | ganzen Ablauf im Emulator | `./simulation.sh` |
 | für die Platine bauen | `idf.py -B build -D SDKCONFIG=build/sdkconfig build` |
+| fürs Entwicklungsboard | siehe [docs/ENTWICKLUNGSBOARD.md](../docs/ENTWICKLUNGSBOARD.md) |
 | aufspielen | `idf.py -B build -p PORT flash monitor` |
 
 Ohne eigene Platine läuft die Simulation auch auf jedem ESP32-S3-Entwicklungsboard

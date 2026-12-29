@@ -86,7 +86,7 @@ esp_err_t source_init(void)
     ESP_RETURN_ON_ERROR(uart_driver_install(UART_NUM_1, 2048, 0, 0, NULL, 0), TAG, "UART");
     ESP_RETURN_ON_ERROR(uart_param_config(UART_NUM_1, &uart), TAG, "UART");
     ESP_RETURN_ON_ERROR(uart_set_pin(UART_NUM_1, PIN_GNSS_TX, PIN_GNSS_RX, -1, -1), TAG, "UART");
-    const gpio_config_t pps = {.pin_bit_mask = 1ULL << PIN_GNSS_PPS, .mode = GPIO_MODE_INPUT, .intr_type = GPIO_INTR_POSEDGE};
+    const gpio_config_t pps = {.pin_bit_mask = 1ULL << PIN_GNSS_PPS, .mode = GPIO_MODE_INPUT, .pull_down_en = GPIO_PULLDOWN_ENABLE, .intr_type = GPIO_INTR_POSEDGE};
     ESP_RETURN_ON_ERROR(gpio_config(&pps), TAG, "PPS");
     ESP_RETURN_ON_ERROR(gpio_install_isr_service(ESP_INTR_FLAG_IRAM), TAG, "PPS");
     return gpio_isr_handler_add(PIN_GNSS_PPS, on_pps, NULL);

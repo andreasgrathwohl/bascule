@@ -16,7 +16,7 @@ export function UsualRow({ info, text, value, usual: u, range, margin, note }: {
       <p><strong className="big">{text}</strong>{u && <span className="muted"> üblich {range}</span>}</p>
       <div><h3>Was ist das?</h3><p>{info.what}</p></div>
       <div><h3>Was beeinflusst es?</h3><p>{info.affects}</p></div>
-      <div><h3>Wie sicher ist es?</h3><p>{info.certainty === 'gemessen' ? 'Der Wert folgt direkt aus der Bewegung am Gurt.' : 'Ein Rechenmodell schätzt den Wert aus der Bewegung am Gurt.'} An einem echten Pferd ist er noch nicht geprüft. Vergleich ihn deshalb nur mit früheren Ritten desselben Pferds.</p></div>
+      <div><h3>Wie sicher ist es?</h3><p>{info.certainty === 'gemessen' ? `Der Wert folgt direkt aus ${info.source === 'gps' ? 'dem GPS' : 'der Bewegung am Gurt'}.` : `Ein Rechenmodell schätzt den Wert aus ${info.source === 'gps' ? 'GPS und Bewegung' : 'der Bewegung am Gurt'}.`} An einem echten Pferd ist er noch nicht geprüft. Vergleich ihn deshalb nur mit früheren Ritten desselben Pferds.</p></div>
       <button type="button" className="button" onClick={() => setOpen(false)}>Fertig</button>
     </Sheet>}
   </>;

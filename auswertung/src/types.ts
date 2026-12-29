@@ -14,8 +14,38 @@ export interface RawRide {
   high?: { index: number; g: ArrayLike<number> }[];
   /** Tempo aus dem GPS in m/s, t in Sekunden ab der ersten Probe */
   speed?: { t: number; v: number }[];
+  /** GPS-Punkte, t wie bei speed */
+  track?: TrackPoint[];
   /** Früher gelernte Seite des Pferds, siehe Analysis.leadReference */
   leadReference?: LeadReference;
+}
+
+/** Meter ab dem ersten Punkt, m/s; up = Steigen. hAcc und sAcc: Genauigkeit, die das GPS selbst angibt */
+export interface TrackPoint { t: number; east: number; north: number; height: number; v: number; up: number; hAcc: number; sAcc: number }
+
+export type Slope = 'up' | 'flat' | 'down';
+/** Zusammenhängende Galoppstrecke. from und to in ganzen Sekunden, Meter; missing = Sekunden ohne GPS */
+export interface Stretch { from: number; to: number; distance: number; missing: number; up: number; down: number; /** Länge des Galoppsprungs */ stride: number | null }
+/** at: Meter ab Beginn. before: Tempo im Anritt, m/s. lost: Sekunden, null = nicht bestimmbar */
+export interface CourseJump { at: number; before: number | null; lost: number | null }
+/** Weg des Ritts, nur mit GPS. Listen haben einen Wert je Sekunde, null = kein Empfang */
+export interface Course {
+  /** Meter nach Osten und Norden ab dem ersten Punkt */
+  x: (number | null)[]; y: (number | null)[];
+  v: (number | null)[];
+  /** Höhe in Metern, Steigung 0.05 = 5 % */
+  z: (number | null)[]; grade: (number | null)[];
+  distance: number; up: number; down: number;
+  missing: number;
+  /** Mittleres Galopptempo, m/s */
+  canterSpeed: number | null;
+  stretches: Stretch[];
+  /** Galopp nach Steigung */
+  slopes: Partial<Record<Slope, { strides: number; speed: number; stride: number; perMinute: number }>>;
+  /** Länge der Galoppsprünge spät gegen früh, bei gleichem Tempo und gleicher Steigung. -0.05 = 5 % kürzer */
+  tiring: { change: number; strides: number } | null;
+  /** Je Sprung aus Analysis.jumps */
+  jumps: CourseJump[];
 }
 
 /** Wie sich Linksgalopp bei diesem Pferd und diesem Sitz des Sensors zeigt. */
@@ -82,6 +112,8 @@ export interface Analysis {
   rhythm: Partial<Record<Gait, Rhythm>>;
   movement: Partial<Record<Gait, Movement>>;
   jumps: Jump[];
+  /** null = kein GPS, etwa in der Halle */
+  course: Course | null;
   /** Galopp auf welchem Fuß */
   leads: Span<'left' | 'right'>[];
   /** Sekunden, in denen Fuß und Hand nicht zusammenpassen: Außen- oder falscher Galopp */

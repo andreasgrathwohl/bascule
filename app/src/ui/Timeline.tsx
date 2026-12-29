@@ -1,6 +1,6 @@
 import { LEVEL_S, type Analysis } from 'bascule-auswertung';
-import { useMemo, useRef, useState, type PointerEvent, type Ref } from 'react';
-import { GAIT_NAME, GAITS, handSums, pattern } from '../analysis/insight.ts';
+import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { GAIT_NAME, GAITS, pattern } from '../analysis/insight.ts';
 import { Chart } from './chart.tsx';
 import { barHeight, clock, GAIT_COLOR } from './parts.tsx';
 
@@ -8,13 +8,13 @@ const HAND = { left: 'linke Hand', right: 'rechte Hand', straight: 'gerade' };
 const TOP = 22, MID = 84, FOOT = 152, REACH = 56;
 
 /** pulse zählt hoch, wenn eine Stelle von anderswo gezeigt wird: Der Strich blinkt dann einmal. */
-export function Timeline({ a, at, setAt, pulse, anchor }: { a: Analysis; at: number; setAt: (s: number) => void; pulse: number; anchor: Ref<HTMLElement> }) {
+export function Timeline({ a, at, setAt, pulse }: { a: Analysis; at: number; setAt: (s: number) => void; pulse: number }) {
   const [width, setWidth] = useState(350), N = Math.min(150, Math.round(width / 4.2)), bars = useMemo(() => pattern(a, N, LEVEL_S), [a, N]), box = useRef<HTMLDivElement>(null);
   const hand = (t: number) => a.hands.find((h) => t >= h.from && t < h.to)?.value ?? 'straight';
-  const g = a.gaits.find((x) => at >= x.from && at < x.to)?.value ?? 'stand', sum = handSums(a), jump = a.jumps.findIndex((j) => Math.abs(j.takeoff - at) < 1.5), lead = a.leads.find((l) => at >= l.from && at < l.to)?.value;
+  const g = a.gaits.find((x) => at >= x.from && at < x.to)?.value ?? 'stand', jump = a.jumps.findIndex((j) => Math.abs(j.takeoff - at) < 1.5), lead = a.leads.find((l) => at >= l.from && at < l.to)?.value;
   const losses = GAITS.flatMap((x) => a.rhythm[x]?.losses ?? []);
   const drag = (e: PointerEvent) => { if (e.type === 'pointermove' && !(e.buttons & 1)) return; const r = box.current!.getBoundingClientRect(); setAt(Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * a.duration)); };
-  return <section ref={anchor} className="paper flush timeline" aria-label="Verlauf nach Hand">
+  return <section className="paper flush timeline" aria-label="Verlauf nach Hand">
     <div className="row"><h2>{jump >= 0 ? `Sprung ${jump + 1}` : g === 'stand' ? 'Stehen' : `${g === 'canter' && lead ? (lead === 'left' ? 'Linksgalopp' : 'Rechtsgalopp') : GAIT_NAME[g]}, ${HAND[hand(at)]}`}</h2><span className="muted">{clock(at)} min</span></div>
     <div className="scrub" ref={box} onPointerDown={drag} onPointerMove={drag}>
       <input type="range" min={0} max={Math.floor(a.duration)} value={at} onChange={(e) => setAt(+e.target.value)} aria-label="Zeitpunkt im Ritt" aria-valuetext={`${clock(at)} Minuten, ${GAIT_NAME[g]}, ${HAND[hand(at)]}`} />
@@ -41,11 +41,6 @@ export function Timeline({ a, at, setAt, pulse, anchor }: { a: Analysis; at: num
       {a.jumps.length > 0 && <span><i style={{ background: 'var(--mark)', borderRadius: 9 }} />Sprung</span>}
     </div>
     <p className="small muted">Höhere Balken: stärkere Bewegung.{a.leads.length ? ' L und R: Links- und Rechtsgalopp.' : ''}</p>
-    <div className="sums" style={{ marginTop: 16 }}>
-      <div><strong className="big">{clock(sum.left)}</strong><br /><span className="small muted">linke Hand</span></div>
-      <div><strong className="big">{clock(sum.right)}</strong><br /><span className="small muted">rechte Hand</span></div>
-      <div><strong className="big">{a.handChanges} ×</strong><br /><span className="small muted">gewechselt</span></div>
-    </div>
     {a.missing >= 1 && <p className="small muted" style={{ marginTop: 10 }}>{Math.round(a.missing)} Sekunden ohne Daten.</p>}
   </section>;
 }

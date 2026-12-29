@@ -10,7 +10,7 @@ export type Certainty = 'gemessen' | 'geschätzt' | 'Hinweis';
 export interface MetricInfo { key: string; label: string; unit: string; digits: number; scale: number; higher: string; lower: string;
   /** Teil des Satzes nach der Gangart, „Trab … als üblich“ */
   above: string; below: string;
-  certainty: Certainty; what: string; affects: string;
+  certainty: Certainty; /** Fehlt: Bewegung am Gurt */ source?: 'gps'; what: string; affects: string;
   /** Was eine Abweichung heißen kann. Nie ein Urteil, höchstens eine Frage an den Ritt. */
   ifHigher: string; ifLower: string }
 export const METRICS: MetricInfo[] = [
@@ -19,7 +19,7 @@ export const METRICS: MetricInfo[] = [
     ifHigher: 'Kann Eile sein oder mehr Fleiß. Hat es sich hastig angefühlt?', ifLower: 'Kann Ruhe oder Versammlung sein, aber auch Müdigkeit.' },
   { key: 'steady', label: 'Gleichmäßig', unit: '%', digits: 0, scale: 100, higher: 'gleichmäßiger', lower: 'unregelmäßiger', above: 'gleichmäßiger', below: 'unregelmäßiger', certainty: 'gemessen',
     what: 'Anteil der Tritte, die höchstens 6 % vom eigenen Takt der Nachbartritte abweichen. Übergänge und Sprünge zählen nicht mit.', affects: 'Stolpern, Scheuen, enge Wendungen, Anlehnung und Boden.',
-    ifHigher: 'Das Pferd hielt seinen Takt länger als sonst.', ifLower: 'Tippe unter „Takt“ auf die Zeiten und sieh nach, wo es passiert ist.' },
+    ifHigher: 'Das Pferd hielt seinen Takt länger als sonst.', ifLower: 'Kann am Boden liegen, an Ablenkung oder Stolpern. Wo es war, zeigt der Takt.' },
   { key: 'rise', label: 'Auf und Ab', unit: 'cm', digits: 1, scale: 100, higher: 'höher', lower: 'flacher', above: 'höher', below: 'flacher', certainty: 'geschätzt',
     what: 'Wie weit sich der Rumpf am Gurt bei jedem Tritt hebt und senkt.', affects: 'Schwung, Tempo, Versammlung, Boden und wie fest der Gurt sitzt.',
     ifHigher: 'Kann mehr Schwung sein oder ein anderer Boden. Vergleich es mit dem Tempo.', ifLower: 'Kann weniger Schwung sein, tiefer Boden oder Müdigkeit.' },

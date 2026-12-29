@@ -1,12 +1,27 @@
 import type { Hand } from 'bascule-auswertung';
-import { ride, type Part } from 'bascule-auswertung/horse';
+import { ride, track, type Part } from 'bascule-auswertung/horse';
 import type { DemoRide } from './device.ts';
 import { encode } from './encode.ts';
 
 const DAY = 86_400;
 
-/** Acht künstliche Dressurritte und sieben Springritte, alle verkürzt. */
-export const exampleRides = (nowMs: number): DemoRide[] => [...dressage(nowMs), ...jumping(nowMs)];
+/** Acht künstliche Dressurritte, sieben Springritte und sieben Geländeritte, alle verkürzt. */
+export const exampleRides = (nowMs: number): DemoRide[] => [...dressage(nowMs), ...jumping(nowMs), ...outside(nowMs)];
+
+/** Runde über einen Hügel. Der letzte wird absichtlich zum Ende kürzer im Galoppsprung und schneller im Takt. */
+export function outside(nowMs: number): DemoRide[] {
+  return Array.from({ length: 7 }, (_, i) => {
+    const last = i === 6, w = Math.sin(i * 1.9), v = 6.5 + 0.12 * w, hz = 1.68 + 0.02 * w;
+    const p = (gait: Part['gait'], s: number, hand: Hand, speed: number, x: Partial<Part> = {}): Part => ({ gait, s, hand, v: speed, turn: 3.2, ...x });
+    const parts = [
+      p('walk', 30, 'left', 1.7), p('trot', 35, 'right', 3.6, { turn: 1.5 }), p('canter', 75, 'left', v, { hz, jumps: [0.45, 0.5, 0.48], every: 24 }), p('trot', 14, 'left', 3.6, { turn: 6 }),
+      p('canter', 60, 'right', v + 0.6, { hz: hz + 0.05, turn: 1.6 }), p('canter', 60, 'left', v, { hz: last ? hz + 0.15 : hz, turn: 4.2, jumps: [0.5, 0.46], every: 26 }), p('walk', 40, 'left', 1.6, { turn: 1 }),
+    ];
+    const start = Math.floor(nowMs / 1000) - (6 - i) * 4 * DAY - 2 * DAY - 9000, r = ride(parts, { seed: 51 + i, bias: 0.6 });
+    const hill = (d: number) => 11 * (1 - Math.cos((2 * Math.PI * Math.min(d, 1500)) / 750)) + 2.5 * Math.sin(d / 60);
+    return { id: i + 16, pages: encode({ ...r, track: track(parts, r, { hill, jumpCost: 0.7 + 0.1 * w, seed: 5 + i, noise: 0.7 }).points }, i + 16, 3, start), startUnix: start, seconds: Math.round(r.index[r.index.length - 1] / r.rate), sport: 3, flags: 0 };
+  });
+}
 
 /** Der letzte ist absichtlich länger in der Luft. */
 export function jumping(nowMs: number): DemoRide[] {

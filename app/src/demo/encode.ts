@@ -32,10 +32,26 @@ export function encode(ride: RawRide, session: number, sport: number, startUnix:
     [...'Beispiel'].forEach((c, i) => d.setUint8(26 + i, c.charCodeAt(0)));
   });
   put(8, 16, (d) => { u64(d, 0, 5_000_000); u64(d, 8, startUnix * 1000); });
+  // Irgendwo auf dem Meer: Ein künstlicher Ritt soll zu keinem echten Ort gehören.
+  const LAT = 45, LON = -30, M = 111_195, fixes = ride.track ?? [];
+  let f = 0;
+  const gps = (until: number) => {
+    for (; f < fixes.length && fixes[f].t <= until; f++) {
+      const p = fixes[f], q = fixes[Math.min(fixes.length - 1, f + 1)], o = q === p ? fixes[f - 1] : p, e = q.east - o.east, w = q.north - o.north, l = Math.hypot(e, w) || 1;
+      put(5, 64, (d) => {
+        u64(d, 0, 5_000_000 + p.t * 1e6); d.setUint32(16, Math.round(p.t * 1000), true); d.setUint32(20, Math.floor(startUnix + p.t), true);
+        d.setInt32(24, Math.round((LON + p.east / (M * Math.cos((LAT * Math.PI) / 180))) * 1e7), true); d.setInt32(28, Math.round((LAT + p.north / M) * 1e7), true); d.setInt32(32, Math.round(p.height * 1000), true);
+        d.setUint32(36, Math.round(p.hAcc * 1000), true); d.setUint32(40, 2500, true);
+        d.setInt32(44, Math.round((p.v * w * 1000) / l), true); d.setInt32(48, Math.round((p.v * e * 1000) / l), true); d.setInt32(52, Math.round(-p.up * 1000), true); d.setUint32(56, Math.round(p.sAcc * 1000), true);
+        d.setUint8(60, 3); d.setUint8(61, 14);
+      });
+    }
+  };
   const n = ride.index.length;
   for (let k = 0, nextClock = 0; k < n;) {
     const i = ride.index[k];
     now = time(i);
+    gps(i / RATE);
     if (i >= nextClock) { put(4, 24, (d) => { const t = Math.round((now / TICK) % 2 ** 32); d.setUint32(0, i, true); d.setUint32(4, t, true); d.setUint32(8, t, true); u64(d, 16, now); }); nextClock = i + RATE; }
     let m = 1;
     while (m < 32 && k + m < n && ride.index[k + m] === i + m) m++;

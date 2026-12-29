@@ -2,8 +2,8 @@
 
 Entwurf der Bildschirme (bedienbar): <https://claude.ai/artifact/R7k7eRKTg2eN91vonjGSNb>
 Stand: 2026-12-29. Das Gerüst steht ([app/](app)): Pferde, Übertragung vom
-Sensor, Rittliste, Entwicklung je Pferd, Dressur- und Springseite. Es fehlen Gelände, Live und Sicherung. Die Auswertung ([auswertung/](auswertung)) kann Gangart, Hand,
-Takt, Bewegung, Sprünge und Links-/Rechtsgalopp, geprüft nur an künstlichen Ritten.
+Sensor, Rittliste, Entwicklung je Pferd, Dressur-, Spring- und Geländeseite. Es fehlen Live und Sicherung. Die Auswertung
+([auswertung/](auswertung)) kann Gangart, Hand, Takt, Bewegung, Sprünge, Links-/Rechtsgalopp, Strecke, Tempo und Steigung, geprüft nur an künstlichen Ritten.
 
 ## 1. Worum es geht
 
@@ -120,11 +120,20 @@ Stufe 2 die Volltexte lesen.
 | **Oben auf jedem Ritt** | was auffällt: Wert, üblicher Bereich, was es heißen kann, was man als Nächstes tun kann. Antippen führt zur Stelle; jeder Wert erklärt sich auf Tippen |
 | **Ritt: Dressur** | nach Hand geteilter Verlauf: oben links, unten rechts, Farbe = Gangart. Darunter Gangart × Hand, Takt jedes Tritts, Bewegung, Hinterhand |
 | **Ritt: Springen** | der Parcours als Reihe von Bögen mit den Galoppsprüngen dazwischen; je Sprung Flug über den anderen, Anritt, Landestoß; alle zusammen gegen das Übliche |
-| **Ritt: Gelände** | Spur nach Tempo, Tempo über Höhenprofil, Zieltempo wählbar |
+| **Ritt: Gelände** | Spur nach Tempo, Tempo über Höhenprofil, Zieltempo wählbar; Galopp nach Steigung, früh gegen spät; Zeit je Sprung. Ohne Kartenbild, weil dafür der Ort des Stalls ins Netz müsste. Boden eintragen fehlt noch |
 | **Entwicklung** (auf der Pferdeseite) | ein Wert über zwölf Ritte mit üblichem Bereich; später mit Ereignissen wie Hufschmied und Sattel |
 | **Live** | aus der Ferne lesbar, Farbe = Gangart; Dressur zeigt die Zeit je Hand |
 | **Vergleich (Tablet)** | zwei Sprünge oder Ritte übereinander, Video daneben |
 | **Sensor** | koppeln am Kabel, Akku, Speicher, Messstelle |
+
+**Kein endloses Scrollen:** Ein Ritt besteht aus kurzen Teilen mit einer Leiste, die
+beim Scrollen oben stehen bleibt. Eine Ritt-Seite ist höchstens 1,4 Bildschirme hoch, die Pferdeseite
+höchstens 1,7; `app/e2e/weg.mjs` misst das nach. Lange Listen zeigen zuerst die neuesten.
+
+**Tablet ist kein großes Handy:** Ab 760 px steht die Navigation links und zwei
+zusammengehörige Teile nebeneinander (Strecke und Tempo, Sprünge und Werte).
+Ab 1040 px bleibt zusätzlich die Rittliste stehen, und es beginnt gleich beim zuletzt
+gerittenen Pferd. Die Entwicklung zeigt sechs Werte auf einmal statt einen.
 
 **Gestaltung:** Der Ritt ist ein Bild, das man wiedererkennt: ein Muster aus
 Balken, deren Farbe die Gangart und deren Höhe die Bewegung zeigt. Es zieht sich

@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useStore } from '../data/store.ts';
-import { HorsePage, HorsesPage } from './HorsesPage.tsx';
+import { HorsePage, HorsesPage, latest, LOOSE, SidePane } from './HorsesPage.tsx';
 import { Icon } from './parts.tsx';
 import { RidePage } from './RidePage.tsx';
-import { useRoute } from './route.ts';
+import { useList, useRoute } from './route.ts';
 import { SensorPage } from './SensorPage.tsx';
 
 export function App() {
-  const s = useStore(), [page = '', id = ''] = useRoute();
+  const s = useStore(), [asked = '', wanted = '', part = ''] = useRoute(), list = useList();
+  // Auf dem großen Tablet gibt es keine leere Startseite: Es beginnt beim zuletzt gerittenen Pferd.
+  const start = list && !asked && s.horses.length > 0, page = start ? 'pferd' : asked, id = start ? latest(s) : wanted;
+  const ride = page === 'ritt' ? s.rides.find((r) => r.id === id && !r.removed) : undefined, horse = page === 'pferd' ? id : ride && (s.horses.some((h) => h.id === ride.horse) ? ride.horse! : LOOSE);
   // Nach dem Wechsel steht die neue Seite oben, und das Vorlesen beginnt bei ihrer Überschrift.
   const first = useRef(true);
   useEffect(() => {
@@ -21,11 +24,13 @@ export function App() {
   if (!s.loaded) view = <main>{s.error ? null : <p className="section muted">Lädt …</p>}</main>;
   else if (page === 'sensor') view = <SensorPage s={s} />;
   else if (page === 'pferd') view = <HorsePage key={id} s={s} id={id} />;
-  else if (page === 'ritt') view = <RidePage key={id} s={s} id={id} />;
+  else if (page === 'ritt') view = <RidePage key={id} s={s} id={id} part={part} />;
   else view = <HorsesPage s={s} />;
   const tab = (to: string, label: string, on: boolean, d: string) => <a href={to} aria-current={on ? 'page' : undefined}><Icon d={d} width={on ? 2.4 : 1.8} />{label}</a>;
-  return <div className="app">
+  const pane = list && s.loaded && !!horse;
+  return <div className={pane ? 'app with-pane' : 'app'}>
     {s.error && <p className="notice" role="alert">{s.error}</p>}
+    {pane && <SidePane s={s} horse={horse} ride={ride?.id} part={part} />}
     {view}
     <nav className="nav" aria-label="Hauptbereiche"><div>
       {tab('#/', 'Pferde', page !== 'sensor', 'M4 20V9l8-5 8 5v11M9 20v-6h6v6')}

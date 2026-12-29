@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { addHorse, renameHorse, type State } from '../data/store.ts';
 import type { Ride } from '../data/types.ts';
 import { Back, clock, day, NameSheet, Pattern, time } from './parts.tsx';
-import { go } from './route.ts';
+import { go, useList } from './route.ts';
 import { Trend } from './Trend.tsx';
 
 export const SPORT = ['ohne Sportart', 'Dressur', 'Springen', 'Gelände'];
@@ -25,14 +25,40 @@ function RideCard({ r, s, title }: { r: Ride; s: State; title: string }) {
 }
 
 /** Kompakt für lange Listen. Betont ist nur, was vom Üblichen abweicht. */
-function RideRow({ r, s }: { r: Ride; s: State }) {
-  const text = said(r, s.busy), odd = text.includes('üblich');
-  return <a className="ride-row" href={`#/ritt/${r.id}`}>
+function RideRow({ r, s, slim, on, part = '' }: { r: Ride; s: State; slim?: boolean; on?: boolean; part?: string }) {
+  const text = said(r, s.busy), odd = /üblich|Zum Ende/.test(text);
+  return <a className="ride-row" href={`#/ritt/${r.id}${part && `/${part}`}`} aria-current={on ? 'page' : undefined}>
     <span className="row"><strong>{day(r.start)}</strong><span className="small muted">{SPORT[r.sport]}, {clock(r.seconds)} min</span></span>
-    {r.pattern && <Pattern bars={r.pattern} height={24} />}
+    {r.pattern && !slim && <Pattern bars={r.pattern} height={24} />}
     <span className={odd ? 'small odd' : 'small muted'}>{text}</span>
   </a>;
 }
+
+const FEW = 6;
+/** Auf dem Handy erst die neuesten, der Rest auf Wunsch: Sonst scrollt man nach einem Monat endlos. */
+export function RideList({ s, rides, slim, open, part }: { s: State; rides: Ride[]; slim?: boolean; open?: string; part?: string }) {
+  const [sport, setSport] = useState(0), [many, setMany] = useState(1), sports = [...new Set(rides.map((r) => r.sport))].sort(), own = rides.filter((r) => !sport || r.sport === sport), shown = slim ? own : own.slice(0, FEW * many), from = rides.find((r) => r.id === open)?.sport;
+  return <>
+    <div className="row mid"><h2>Ritte</h2>{sports.length > 1 && <select aria-label="Ritte nach Sportart" className="mini" value={sport} onChange={(e) => { setSport(+e.target.value); setMany(1); }}><option value={0}>Alle Sportarten</option>{sports.map((x) => <option key={x} value={x}>{SPORT[x]}</option>)}</select>}</div>
+    {shown.map((r) => <RideRow key={r.id} r={r} s={s} slim={slim} on={r.id === open} part={r.sport === from ? part : ''} />)}
+    {shown.length < own.length && <button type="button" className="link" onClick={() => setMany(many + 1)}>Ältere Ritte zeigen ({own.length - shown.length})</button>}
+  </>;
+}
+
+/** Links auf dem großen Tablet: Pferd wählen, Ritt wählen. Bleibt stehen, während rechts der Ritt wechselt. */
+export function SidePane({ s, horse, ride, part }: { s: State; horse: string; ride?: string; part?: string }) {
+  const [adding, setAdding] = useState(false), loose = newest(s.rides).filter((r) => !s.horses.some((h) => h.id === r.horse)), rides = horse === LOOSE ? loose : newest(s.rides.filter((r) => r.horse === horse));
+  return <aside className="pane" aria-label="Pferd und Ritte">
+    <select aria-label="Pferd" className="who" value={horse} onChange={(e) => (e.target.value === '+' ? setAdding(true) : go(`/pferd/${e.target.value}`))}>{s.horses.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}{(loose.length > 0 || horse === LOOSE) && <option value={LOOSE}>Noch ohne Pferd ({loose.length})</option>}<option value="+">Neues Pferd …</option></select>
+    {horse !== LOOSE && <a className="overview" href={`#/pferd/${horse}`} aria-current={ride ? undefined : 'page'}>Entwicklung</a>}
+    {rides.length ? <RideList key={horse} s={s} rides={rides} slim open={ride} part={part} /> : <p className="muted">Noch kein Ritt.</p>}
+    {adding && <NameSheet title="Neues Pferd" action="Anlegen" onSave={(n) => go(`/pferd/${addHorse(n).id}`)} onClose={() => setAdding(false)} />}
+  </aside>;
+}
+/** Steht in der Adresse für Ritte, die keinem Pferd zugeordnet sind */
+export const LOOSE = '-';
+/** Das Pferd, das zuletzt geritten wurde */
+export const latest = (s: State) => newest(s.rides).find((r) => s.horses.some((h) => h.id === r.horse))?.horse ?? s.horses[0]?.id;
 
 export function HorsesPage({ s }: { s: State }) {
   const [adding, setAdding] = useState(false);
@@ -62,14 +88,15 @@ export function HorsesPage({ s }: { s: State }) {
 }
 
 export function HorsePage({ s, id }: { s: State; id: string }) {
-  const [renaming, setRenaming] = useState(false);
+  const [renaming, setRenaming] = useState(false), list = useList();
   const horse = s.horses.find((h) => h.id === id), rides = newest(s.rides.filter((r) => r.horse === id));
+  if (id === LOOSE) return <main className="wide"><h1 className="section">Noch ohne Pferd</h1><p className="section">Öffne links einen Ritt und tippe auf „Pferd wählen“. Danach wird er mit den anderen Ritten dieses Pferds verglichen.</p></main>;
   if (!horse) return <main><div className="top"><Back to="#/">Pferde</Back></div><p className="section">Dieses Pferd gibt es nicht mehr.</p></main>;
   return <main className="wide">
-    <div className="top"><Back to="#/">Pferde</Back><button type="button" className="link" onClick={() => setRenaming(true)}>Umbenennen</button></div>
-    <header className="pad" style={{ margin: '12px 0 18px' }}><h1>{horse.name}</h1><p className="muted">{rides.length === 1 ? '1 Ritt' : `${rides.length} Ritte`} {rides.some((r) => r.example) && <span className="tag">{rides.every((r) => r.example) ? 'Beispiele, keine echten Ritte' : 'Enthält Beispielritte'}</span>}</p></header>
-    <div className="columns even"><Trend rides={rides} />
-    {rides.length > 0 && <section className="paper rows" aria-label="Ritte">{rides.map((r) => <RideRow key={r.id} r={r} s={s} />)}</section>}</div>
+    <header className="ride-head"><div className="top"><Back to="#/">Pferde</Back><button type="button" className="link end" onClick={() => setRenaming(true)}>Umbenennen</button></div>
+      <h1 className="pad">{horse.name}</h1><p className="muted pad">{rides.length === 1 ? '1 Ritt' : `${rides.length} Ritte`} {rides.some((r) => r.example) && <span className="tag">{rides.every((r) => r.example) ? 'Beispiele, keine echten Ritte' : 'Enthält Beispielritte'}</span>}</p></header>
+    <Trend rides={rides} />
+    {rides.length > 0 && !list && <section className="paper rows" aria-label="Ritte"><RideList s={s} rides={rides} /></section>}
     {!rides.length && <div className="section" style={{ paddingTop: 0 }}><p style={{ marginBottom: 14 }}>Noch kein Ritt. Hol ihn vom Sensor und wähl dabei {horse.name} aus.</p><button type="button" className="button" onClick={() => go('/sensor')}>Zum Sensor</button></div>}
     {renaming && <NameSheet title="Umbenennen" initial={horse.name} action="Speichern" onSave={(n) => renameHorse(id, n)} onClose={() => setRenaming(false)} />}
   </main>;

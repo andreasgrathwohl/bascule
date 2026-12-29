@@ -50,10 +50,10 @@ function Flight({ j, all, k }: { j: Jump; all: Jump[]; k: number }) {
         <text x={zero + (j.airTime * sx) / 2} y={BASE + 17} textAnchor="middle" className="tick mark">{german(j.airTime, 2)} s</text>
       </>;
     }}</Chart>
-    <p className="small muted">Links die letzten Galoppsprünge in Sekunden, rechts der Flug, gezeichnet aus Höhe und Flugzeit. Dünn: die anderen Sprünge.</p>
-    <div className="sums" style={{ margin: '14px 0' }}>
+    <p className="small muted">Letzte Galoppsprünge und Flug in Sekunden. Dünn: die anderen Sprünge.</p>
+    <div className="sums" style={{ margin: '10px 0' }}>
       <div><strong className="big">{j.height === null ? '–' : `${cm(j)} cm`}</strong><br /><span className="small muted">{j.height === null ? 'Höhe nicht bestimmbar' : 'hoch, geschätzt'}</span></div>
-      <div><strong className="big">{german(j.landingG, 1)} g</strong><br /><span className="small muted">Landestoß am Gurt</span></div>
+      <div><strong className="big">{german(j.landingG, 1)} g</strong><br /><span className="small muted">Landestoß</span></div>
       {j.width !== null && <div><strong className="big">{german(j.width, 1)} m</strong><br /><span className="small muted">weit, geschätzt</span></div>}
     </div>
     <ul className="plain">{describe(j, all).map((x) => <li key={x}>{x}</li>)}</ul>
@@ -64,7 +64,7 @@ export function JumpValues({ a, ride, before }: { a: Analysis; ride: Ride; befor
   const m = ride.metrics ?? {}, found = jumpFindings(m, before), rows = JUMP_METRICS.filter((i) => m[`jump.${i.key}`] !== undefined), some = rows.some((i) => usual(`jump.${i.key}`, before)), left = COMPARE.least - before.length, x = fading(a.jumps), sides = byHand(a);
   if (!rows.length) return null;
   const change = x ? x.last / x.first - 1 : 0;
-  return <section className="section" id="spruenge-werte"><h2>Im Mittel</h2>
+  return <section className="section"><h2>Im Mittel</h2>
     <p className="small muted" style={{ marginTop: 2 }}>Mittlerer Wert aus {a.jumps.length === 1 ? 'einem Sprung' : `${a.jumps.length} Sprüngen`}. Tippe auf einen, um zu lesen, was er bedeutet.</p>
     {rows.map((i) => { const v = m[`jump.${i.key}`], u = usual(`jump.${i.key}`, before), f = found.find((q) => q.metric.key === i.key); return <UsualRow key={i.key} info={i} text={showJump(i, v)} value={v} usual={u} range={u ? jumpRange(i, u) : ''} margin={i.margin} note={f && `${i[f.direction]} als üblich`} />; })}
     <ul className="plain" style={{ marginTop: 14 }}>

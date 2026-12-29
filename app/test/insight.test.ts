@@ -4,7 +4,8 @@ import { expect, test } from 'vitest';
 import { comparable, findings, headline, toMetrics, usual } from '../src/analysis/insight.ts';
 import type { Ride } from '../src/data/types.ts';
 import { jumpFindings, jumpHeadline, jumpMetrics, lastStride } from '../src/analysis/jumps.ts';
-import { dressage, jumping } from '../src/demo/rides.ts';
+import { against, crossFindings, crossHeadline, crossMetrics } from '../src/analysis/cross.ts';
+import { dressage, jumping, outside } from '../src/demo/rides.ts';
 
 const ride = (n: number, metrics: Record<string, number>, x: Partial<Ride> = {}): Ride => ({ id: `r${n}`, number: n, pages: 1, start: n * 1000, seconds: 60, sport: 1, horse: 'a', state: 'ready', version: ANALYSIS_VERSION, metrics, ...x });
 
@@ -53,6 +54,26 @@ test('Springritte: acht Sprünge erkannt, der letzte Ritt fällt mit der Flugzei
   for (const v of out.slice(0, 6)) expect(v.found).toEqual([]);
   expect(out[6].found).toContain('air');
 }, 40_000);
+
+test('Geländeritte: Strecke, Sprünge und Tempo stimmen, nur der letzte lässt nach', () => {
+  const done: Ride[] = [];
+  const out = outside(1_798_000_000_000).map((d) => {
+    const a = analyse(toRaw(decode(d.pages.map((p) => readPage(p)!)))), m = crossMetrics(a), r = ride(d.id, m, { sport: 3, start: d.startUnix * 1000 });
+    const before = comparable(r, done), v = { a, m, found: crossFindings(m, before).map((f) => f.metric.key), said: crossHeadline(a, m, before, () => 'kein GPS') };
+    done.push(r);
+    return v;
+  });
+  for (const { a, m } of out) {
+    expect(a.jumps.length).toBe(5); expect(a.course!.stretches.length).toBe(2);
+    expect(m['cross.pace']).toBeGreaterThan(370); expect(m['cross.pace']).toBeLessThan(430); expect(m['cross.lost']).toBeGreaterThan(0.3); expect(m['cross.lost']).toBeLessThan(1.1);
+  }
+  for (const v of out.slice(0, 6)) { expect(v.found).toEqual([]); expect(v.said).not.toContain('kürzere'); }
+  expect(out[6].said).toContain('Zum Ende kürzere Galoppsprünge.');
+  // Zieltempo: Wer genau so schnell war wie das Ziel, liegt auf der Idealzeit.
+  const c = out[0].a.course!, s = c.stretches[0], own = (s.distance / (s.to - s.from)) * 60;
+  expect(Math.abs(against(c, s, own).diff)).toBeLessThan(0.01);
+  expect(against(c, s, own * 1.1).diff).toBeGreaterThan(5);
+}, 60_000);
 
 test('letzter Galoppsprung zählt gegen die davor, nie mit zu wenig Sprüngen', () => {
   const j = (approach: number[]) => ({ takeoff: 1, landing: 2, airTime: 1, height: 1, width: null, landingG: 2, approach, stridesSinceLast: null });

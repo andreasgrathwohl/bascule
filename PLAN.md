@@ -40,12 +40,11 @@ Mit „Annahme“ Markiertes ist geschätzt, nicht angeboten oder gemessen.
 | Aufgabe | Bauteil | Warum |
 |---|---|---|
 | Rechner, Funk | ESP32-S3-MINI-1, 15,4 × 20,5 × 2,4 mm | Bluetooth und WLAN, Antenne eingebaut |
-| Bewegung | LSM6DSV80X (±16 g und ±80 g) | Landungen sprengen den Messbereich nicht; Ersatz LSM6DSV16X |
+| Bewegung | LSM6DSV16X (±16 g); LSM6DSV80X (zusätzlich ±80 g) passt auf dieselben Pads | der 80X fehlt bei JLCPCB; Stöße über 16 g werden bis dahin abgeschnitten |
 | GPS | u-blox SAM-M10Q, 15,5 × 15,5 × 6,3 mm | Antenne eingebaut, unter 38 mW |
 | Speicher | W25N04KV, 512 MB, **aufgelötet** | ersetzt die Speicherkarte |
-| Luftdruck | kleiner Sensor, Typ offen | braucht einen Druckausgleich, siehe unten |
 | Strom | LiPo 502535, ca. 400 mAh, **angelötet**, mit Schutzschaltung | 7 g |
-| Laden | wasserdichte USB-C-Buchse (IP67), keine Klappe | einzige Öffnung |
+| Laden | wasserdichte USB-C-Buchse (IPX7) mit Dichtring, keine Klappe | einzige Öffnung |
 | Bedienung | Bewegung und App; LED scheint durch die Wand | kein Taster |
 
 - **Speicher:** rund 26 MB/h (aus der Simulation), 512 MB reichen für rund
@@ -55,6 +54,10 @@ Mit „Annahme“ Markiertes ist geschätzt, nicht angeboten oder gemessen.
   Funk beim Reiten aus und der Rechner schläft zwischen den Messblöcken.
 - **Lieferzeit:** Mouser nannte für den LSM6DSV80X
   [24 Wochen ab Werk](https://www.mouser.in/en/c/?marcom=107557425).
+
+- **Kein Luftdrucksensor:** Er bräuchte eine Öffnung im Gehäuse. Die Höhe kommt aus Bewegung und GPS.
+
+Schaltplan, Fertigungsdaten und Bestellanleitung: [platine/README.md](platine/README.md).
 
 ### Zum Entwickeln vorab
 
@@ -90,10 +93,10 @@ rund 3,5 g.
 
 ### Offen, bevor bestellt wird
 
-- [ ] USB-C-Buchse: Höhe und Dichtung am Datenblatt prüfen (z. B.
-      [GCT USB4730](https://www.digikey.com/en/products/detail/gct/USB4730-GF-A/21838841)); der Ausschnitt ist ein Platzhalter
+- [x] USB-C-Buchse gewählt, Ausschnitt und Dichtfläche nach Datenblatt (`gehaeuse/quelle/schale.py`)
 - [ ] Akku: genaue Maße und Gewicht des gekauften Modells; Anbieter weichen ab
-- [ ] Druckausgleich für den Luftdrucksensor (Membran) oder Sensor weglassen
+- [x] Luftdrucksensor weggelassen
+- [ ] Dichtring der USB-Buchse beschaffen und Sitz am ersten Gehäuse prüfen
 - [ ] Empfang von GPS und Bluetooth am Gurt
 - [ ] Dichtheit: gedruckte Schale kann durchlässig sein, vorher tauchen
 - [ ] Schaltung, Laden und Akku von einer Fachperson prüfen lassen

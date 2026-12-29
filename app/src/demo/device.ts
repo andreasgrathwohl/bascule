@@ -1,7 +1,7 @@
 // Beispielsensor: spricht dasselbe Protokoll wie die Firmware. Für den Browser
 // und zum Prüfen der Übertragung mit eingebauten Störungen.
 import { HEAD } from 'bascule-auswertung/recording';
-import { FLAG, type Link, type Sport } from '../sensor/protocol.ts';
+import { FLAG, UNREADABLE, type Link, type Sport } from '../sensor/protocol.ts';
 
 export interface DemoRide { id: number; pages: Uint8Array[]; startUnix: number; seconds: number; sport: Sport; flags: number }
 export interface Faults {
@@ -10,6 +10,8 @@ export interface Faults {
   corrupt?: (n: number) => boolean;
   /** Verbindung reißt vor diesem Stück */
   cut?: (n: number) => boolean;
+  /** Diese Seite kann der Sensor selbst nicht lesen */
+  unreadable?: (ride: number, seq: number) => boolean;
 }
 
 export class DemoDevice {
@@ -28,6 +30,13 @@ export class DemoDevice {
     const send = async (tag: number, ride: DemoRide, from: number, end: number) => {
       const mine = ++job, size = 238;
       for (let seq = from; seq < end; seq++) {
+        if (faults.unreadable?.(ride.id, seq)) {
+          if (!open || job !== mine) return;
+          const c = new Uint8Array(6), d = new DataView(c.buffer);
+          d.setUint32(0, seq, true); d.setUint16(4, UNREADABLE, true);
+          link.onData(c);
+          continue;
+        }
         const p = ride.pages[seq], len = HEAD + (p[6] | (p[7] << 8));
         for (let o = 0; o < len; o += size) {
           if (this.chunks % (this.pace || 256) === 0) await new Promise((r) => setTimeout(r, this.pace ? 16 : 0));
@@ -48,7 +57,7 @@ export class DemoDevice {
     const handle = (b: Uint8Array) => {
       const [op, tag] = b, d = new DataView(b.buffer), a = (i: number) => d.getUint32(2 + 4 * i, true), find = () => this.rides.find((r) => r.id === a(0) && !(r.flags & FLAG.free));
       if (op === 1) {
-        const s = new Uint8Array(56), v = new DataView(s.buffer);
+        const s = new Uint8Array(57), v = new DataView(s.buffer);
         s[0] = 1; s[1] = this.recording ? 2 : 3; s[2] = 82; v.setUint32(24, 200000, true); v.setUint32(28, 260000, true); s.set([0xde, 0x30, 0, 0, 0, 1], 32);
         s.set(new TextEncoder().encode('Beispiel'), 38);
         reply(op, tag, 0, s);

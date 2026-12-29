@@ -26,6 +26,8 @@ let state: State = { loaded: false, error: null, horses: [], rides: [], busy: nu
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((f) => f()); };
 const setSensor = (patch: Partial<SensorView>) => set({ sensor: { ...state.sensor, ...patch } });
+/** Stand außerhalb der Oberfläche, etwa für Prüfungen */
+export const snapshot = () => state;
 export const useStore = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => state);
 
 const LIBRARY = 'bibliothek.json';
@@ -164,6 +166,7 @@ export async function transferAll(horses: Record<number, string | null>) {
   const device = view.status.deviceId, todo = [...view.fresh].reverse();
   stop = false;
   setSensor({ phase: 'transfer', error: null });
+  let error: string | null = null;
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
     for (const [index, r] of todo.entries()) {
@@ -173,12 +176,19 @@ export async function transferAll(horses: Record<number, string | null>) {
       else patchRide(id, { horse });
       await save();
       setSensor({ progress: { ride: r.id, index, count: todo.length, share: 0 } });
-      await transferRide(s, files, rawName(id), r, (n) => setSensor({ progress: { ride: r.id, index, count: todo.length, share: n / r.pages } }));
+      try {
+        await transferRide(s, files, rawName(id), r, (n) => setSensor({ progress: { ride: r.id, index, count: todo.length, share: n / r.pages } }));
+      } catch (e) {
+        if (stop || s.closed) throw e;
+        error ??= `Ritt ${r.id}: ${message(e)}`; // Ein Ritt, der nicht ankommt, hält die übrigen nicht auf.
+        continue;
+      }
       patchRide(id, { state: 'raw' });
       await save();
       void analysePending();
     }
-  } catch (e) { setSensor({ error: stop ? null : message(e) }); }
+  } catch (e) { error = stop ? null : message(e); }
+  if (error) setSensor({ error });
   await lock?.release().catch(() => {});
   if (sensor === s) { setSensor({ phase: 'on', progress: null }); await refresh().catch((e) => setSensor({ error: message(e) })); }
 }

@@ -1,9 +1,19 @@
 import { HEAD, PAGE, readPage } from 'bascule-auswertung/recording';
 import type { Files } from '../data/files.ts';
-import { CANCELLED, CLOSED, NOT_FOUND, SensorError, type Chunk, type Sensor, type StoredRide } from './protocol.ts';
+import { CANCELLED, CLOSED, NOT_FOUND, SensorError, UNREADABLE, type Chunk, type Sensor, type StoredRide } from './protocol.ts';
 
 const BATCH = 32; // Seiten je Schreibvorgang, 64 KB
 const TRIES = 5;
+
+const GAP = 0x4c484546; // „FEHL“
+const u32At = (b: Uint8Array, at: number) => new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(at, true);
+/** Platzhalter für eine Seite, die der Sensor selbst nicht mehr lesen kann. Die Auswertung überspringt ihn und zählt die Seite als fehlend. */
+function gapPage(ride: number, seq: number): Uint8Array {
+  const p = new Uint8Array(PAGE), d = new DataView(p.buffer);
+  d.setUint32(0, GAP, true); d.setUint32(8, ride, true); d.setUint32(12, seq, true);
+  return p;
+}
+const isGap = (b: Uint8Array, at: number, ride: number, seq: number) => u32At(b, at) === GAP && u32At(b, at + 8) === ride && u32At(b, at + 12) === seq;
 
 /** Setzt Seiten aus Stücken zusammen und lässt nur geprüfte, lückenlos folgende durch. */
 class Assembler {
@@ -17,6 +27,7 @@ class Assembler {
 
   add({ seq, offset, data }: Chunk) {
     if (this.broken) return;
+    if (seq === this.next && offset === UNREADABLE && !data.length && !this.filled) { this.out(gapPage(this.ride, seq)); this.next++; return; }
     if (seq !== this.next || offset !== this.filled || offset + data.length > PAGE) { this.broken = true; return; }
     this.page.set(data, offset);
     this.filled += data.length;
@@ -32,10 +43,10 @@ class Assembler {
   }
 }
 
-/** Zahl der heilen Seiten am Anfang der Datei */
+/** Zahl der Seiten am Anfang der Datei, die heil oder als unlesbar vermerkt sind */
 export function goodPages(data: Uint8Array, ride: number): number {
   const n = Math.floor(data.length / PAGE);
-  for (let i = 0; i < n; i++) { const p = readPage(data, i * PAGE); if (!p || p.session !== ride || p.seq !== i) return i; }
+  for (let i = 0; i < n; i++) { if (isGap(data, i * PAGE, ride, i)) continue; const p = readPage(data, i * PAGE); if (!p || p.session !== ride || p.seq !== i) return i; }
   return n;
 }
 

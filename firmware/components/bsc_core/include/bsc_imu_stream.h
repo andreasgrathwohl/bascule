@@ -30,6 +30,8 @@ void bsc_fifo_init(bsc_fifo_t *f, float ticks_per_sample);
 // tag = Sensorkennung aus dem FIFO, cnt = 2-Bit-Zähler, data = 6 Byte
 void bsc_fifo_word(bsc_fifo_t *f, uint8_t tag, uint8_t cnt, const uint8_t data[6]);
 void bsc_fifo_flush(bsc_fifo_t *f);
+// Sensor neu gestartet: missing Proben fehlen, gezählt nach der Uhr des Rechners.
+void bsc_fifo_restart(bsc_fifo_t *f, uint32_t missing);
 
 // Packt Proben in Einträge und schneidet Stöße über 14 g aus dem ±80-g-Kanal.
 typedef struct {

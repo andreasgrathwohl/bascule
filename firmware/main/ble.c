@@ -3,13 +3,16 @@
 #include "sdkconfig.h"
 
 #if !CONFIG_BSC_BLE
-void ble_init(void) {}
+esp_err_t ble_init(void) { return ESP_OK; }
 bool ble_connected(void) { return false; }
 void ble_live_sample(uint32_t i, const bsc_imu_sample_t *s) { (void)i; (void)s; }
 #else
 #include "esp_app_desc.h"
+#include "esp_check.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_task_wdt.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
@@ -25,8 +28,14 @@ void ble_live_sample(uint32_t i, const bsc_imu_sample_t *s) { (void)i; (void)s; 
 static const char *TAG = "funk";
 void ble_store_config_init(void);
 
-enum { OP_STATUS = 1, OP_SET_TIME, OP_SET_SPORT, OP_SET_ROLE, OP_LIST, OP_READ, OP_CONFIRM, OP_START, OP_STOP, OP_LIVE, OP_MARKER, OP_CANCEL, OP_RIDE_SPORT };
-enum { RES_OK = 0, RES_BAD_REQUEST, RES_UNKNOWN_OP, RES_NOT_FOUND, RES_BUSY, RES_IO };
+enum { OP_STATUS = 1, OP_SET_TIME, OP_SET_SPORT, OP_SET_ROLE, OP_LIST, OP_READ, OP_CONFIRM, OP_START, OP_STOP, OP_LIVE, OP_MARKER, OP_CANCEL, OP_RIDE_SPORT, OP_FORMAT };
+enum { RES_OK = 0, RES_BAD_REQUEST, RES_UNKNOWN_OP, RES_NOT_FOUND, RES_BUSY, RES_IO, RES_ON_USB, RES_FULL, RES_FAULT, RES_BATTERY, RES_NEEDS_USB };
+#define FORMAT_CODE 0x4d524f46u // "FORM", gegen Versehen
+#define UNREADABLE 0xffffu      // Versatz: Diese Seite gibt der Speicher nicht mehr her
+#define PAIRING_S 120           // so lange nach dem Einstecken darf ein neues Handy koppeln
+#define SECURE_S 10             // so lange darf eine Verbindung ohne Schlüssel bestehen
+#define SECURE_PAIRING_S 60     // mit Kopplung: Jemand muss am Handy zustimmen
+#define IDLE_S 300
 
 typedef struct __attribute__((packed)) {
     uint8_t protocol, state, battery_percent, role;
@@ -35,6 +44,7 @@ typedef struct __attribute__((packed)) {
     uint32_t session_id, seconds, samples_lost, pages_dropped, pages_free, pages_total;
     uint8_t device_id[6];
     char firmware[18];
+    uint8_t faults; // FAULT_…
 } status_msg_t;
 
 typedef struct __attribute__((packed)) {
@@ -49,7 +59,8 @@ static uint8_t s_own_addr;
 static uint16_t s_ctrl, s_data, s_live;
 static volatile uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
 static volatile bool s_secure, s_live_on;
-static bool s_known_peer;
+static volatile bool s_pairing;           // neue Handys willkommen
+static volatile int64_t s_connected_us, s_active_us; // Beginn und letzte Anfrage der Verbindung
 static QueueHandle_t s_requests, s_live_q;
 static struct { bool on; uint8_t tag; uint32_t id, seq, end; } s_job;
 static void advertise(void);
@@ -92,6 +103,7 @@ static const struct ble_gatt_svc_def s_services[] = {
 static bool notify(uint16_t attr, const void *a, size_t an, const void *b, size_t bn, bool wait)
 {
     while (s_conn != BLE_HS_CONN_HANDLE_NONE && s_secure) {
+        esp_task_wdt_reset(); // endet mit der Verbindung
         struct os_mbuf *om = ble_hs_mbuf_from_flat(a, (uint16_t)an);
         if (om && bn && os_mbuf_append(om, b, (uint16_t)bn)) {
             os_mbuf_free_chain(om);
@@ -125,7 +137,7 @@ static void send_status(const request_t *r)
     recorder_status(&s);
     status_msg_t m = {.protocol = 1, .state = s.state, .role = recorder_role(), .battery_mv = power_battery_mv(),
                       .gnss_fix = s.gnss.fix, .satellites = s.gnss.satellites, .session_id = s.state == BSC_RECORDING ? s.session_id : 0,
-                      .seconds = s.seconds, .samples_lost = s.samples_lost, .pages_dropped = s.pages_dropped};
+                      .seconds = s.seconds, .samples_lost = s.samples_lost, .pages_dropped = s.pages_dropped, .faults = faults()};
     m.battery_percent = power_battery_percent(m.battery_mv);
     storage_lock();
     m.pages_free = bsc_store_writable(&g_store);
@@ -134,6 +146,38 @@ static void send_status(const request_t *r)
     esp_read_mac(m.device_id, ESP_MAC_BASE);
     strlcpy(m.firmware, esp_app_get_description()->version, sizeof m.firmware);
     reply(r, RES_OK, &m, sizeof m);
+}
+
+static uint8_t start_result(void)
+{
+    switch (recorder_start()) {
+    case START_USB: return RES_ON_USB;
+    case START_FULL: return RES_FULL;
+    case START_FAULT: return RES_FAULT;
+    case START_BATTERY: return RES_BATTERY;
+    default: return RES_OK;
+    }
+}
+
+// Letzter Ausweg bei einem Speicher, den nichts anderes mehr heilt. Kabel und
+// Verschlüsselung zusammen heißen: Wer das auslöst, hat das Gerät in der Hand.
+static uint8_t format(const request_t *r)
+{
+    if (r->len != 4 || arg32(r, 0) != FORMAT_CODE)
+        return RES_BAD_REQUEST;
+    if (!power_usb())
+        return RES_NEEDS_USB;
+    if (s_job.on || !recorder_pause_for_format(true))
+        return RES_BUSY;
+    esp_task_wdt_delete(NULL); // dauert länger, als der Wächter erlaubt
+    const esp_err_t e = storage_format();
+    esp_task_wdt_add(NULL);
+    if (e == ESP_OK) {
+        recorder_reserve_ids();
+        recorder_storage_freed();
+    }
+    recorder_pause_for_format(false);
+    return e == ESP_OK ? RES_OK : RES_IO;
 }
 
 static void handle(const request_t *r)
@@ -209,8 +253,9 @@ static void handle(const request_t *r)
         res = bsc_store_set_sport(&g_store, arg32(r, 0), r->arg[4]) == BSC_STORE_OK ? RES_OK : RES_NOT_FOUND;
         storage_unlock();
         break;
-    case OP_START: recorder_command(true, false); break;
-    case OP_STOP: recorder_command(false, true); break;
+    case OP_START: res = start_result(); break;
+    case OP_STOP: recorder_stop(); break;
+    case OP_FORMAT: res = format(r); break;
     case OP_LIVE:
         if (r->len != 1) { res = RES_BAD_REQUEST; break; }
         s_live_on = r->arg[0] != 0;
@@ -228,12 +273,25 @@ static void handle(const request_t *r)
 static void send_page(void)
 {
     static uint8_t page[BSC_PAGE_SIZE];
-    storage_lock();
-    bsc_store_result_t r = bsc_store_read(&g_store, s_job.id, s_job.seq, page);
-    storage_unlock();
+    bsc_store_result_t r = BSC_STORE_IO;
+    for (int i = 0; i < 3 && r == BSC_STORE_IO; i++) {
+        storage_lock();
+        r = bsc_store_read(&g_store, s_job.id, s_job.seq, page);
+        storage_unlock();
+    }
     const request_t done = {.op = OP_READ, .tag = s_job.tag};
-    uint8_t res = RES_IO;
-    if (r == BSC_STORE_OK) {
+    uint8_t res = RES_NOT_FOUND;
+    if (r == BSC_STORE_IO) {
+        // Endgültig unlesbar: der App melden und weitermachen. Sonst käme alles dahinter nie an.
+        struct __attribute__((packed)) { uint32_t seq; uint16_t offset; } p = {s_job.seq, UNREADABLE};
+        if (!notify(s_data, &p, sizeof p, NULL, 0, true)) {
+            s_job.on = false;
+            return;
+        }
+        if (++s_job.seq < s_job.end)
+            return;
+        res = RES_OK;
+    } else if (r == BSC_STORE_OK) {
         bsc_page_header_t h;
         memcpy(&h, page, sizeof h);
         size_t len = BSC_HEADER_SIZE + h.used, chunk = ble_att_mtu(s_conn);
@@ -254,14 +312,49 @@ static void send_page(void)
     reply(&done, res, &s_job.seq, 4);
 }
 
+// Fremde und vergessene Verbindungen beenden: Beide hielten den Sensor bis zum leeren
+// Akku wach. Koppeln geht nur kurz nach dem Einstecken; sonst könnte jedes Handy in
+// Funkreichweite, solange der Sensor lädt.
+static void housekeeping(void)
+{
+    static int64_t plugged_us = -1;
+    const int64_t t = esp_timer_get_time();
+    if (!power_usb())
+        plugged_us = -1;
+    else if (plugged_us < 0)
+        plugged_us = t;
+    s_pairing = plugged_us >= 0 && t - plugged_us < PAIRING_S * 1000000ll;
+    // Stufe 1 lehnt jede neue Kopplung ab, bevor Schlüssel entstehen. Mit den Schlüsseln
+    // einer früheren Kopplung verschlüsselt NimBLE weiterhin.
+    ble_hs_cfg.sm_sec_lvl = s_pairing ? 0 : 1;
+
+    const uint16_t conn = s_conn;
+    if (conn == BLE_HS_CONN_HANDLE_NONE)
+        return;
+    if (s_job.on || s_live_on)
+        s_active_us = t;
+    const bool foreign = !s_secure && t - s_connected_us > (s_pairing ? SECURE_PAIRING_S : SECURE_S) * 1000000ll;
+    const bool idle = s_secure && !power_usb() && t - s_active_us > IDLE_S * 1000000ll;
+    if (foreign || idle) {
+        ESP_LOGI(TAG, "Verbindung getrennt: %s", idle ? "ungenutzt" : "nicht verschlüsselt");
+        s_connected_us = s_active_us = t; // nicht jede Runde erneut
+        ble_gap_terminate(conn, BLE_ERR_REM_USER_CONN_TERM);
+    }
+}
+
 static void app_task(void *arg)
 {
     (void)arg;
     request_t r;
     live_msg_t l;
+    esp_task_wdt_add(NULL);
     while (true) {
-        while (xQueueReceive(s_requests, &r, 0) == pdTRUE)
+        esp_task_wdt_reset();
+        housekeeping();
+        while (xQueueReceive(s_requests, &r, 0) == pdTRUE) {
+            s_active_us = esp_timer_get_time();
             handle(&r);
+        }
         while (xQueueReceive(s_live_q, &l, 0) == pdTRUE)
             notify(s_live, &l, offsetof(live_msg_t, s) + l.count * sizeof l.s[0], NULL, 0, false);
         if (s_job.on)
@@ -306,18 +399,6 @@ void ble_live_sample(uint32_t index, const bsc_imu_sample_t *s)
     }
 }
 
-static bool bonded(const ble_addr_t *a)
-{
-    ble_addr_t list[CONFIG_BT_NIMBLE_MAX_BONDS];
-    int n = 0;
-    if (ble_store_util_bonded_peers(list, &n, CONFIG_BT_NIMBLE_MAX_BONDS))
-        return false;
-    for (int i = 0; i < n; i++)
-        if (!ble_addr_cmp(&list[i], a))
-            return true;
-    return false;
-}
-
 static int on_gap(struct ble_gap_event *e, void *arg)
 {
     (void)arg;
@@ -329,7 +410,7 @@ static int on_gap(struct ble_gap_event *e, void *arg)
             break;
         }
         s_secure = s_live_on = false;
-        s_known_peer = !ble_gap_conn_find(e->connect.conn_handle, &d) && bonded(&d.peer_id_addr);
+        s_connected_us = s_active_us = esp_timer_get_time();
         s_conn = e->connect.conn_handle;
         ble_gap_set_prefered_le_phy(s_conn, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK, 0);
         ble_gap_set_data_len(s_conn, 251, 2120);
@@ -341,29 +422,18 @@ static int on_gap(struct ble_gap_event *e, void *arg)
         s_job.on = false;
         advertise();
         break;
-    case BLE_GAP_EVENT_IDENTITY_RESOLVED:
-        if (!ble_gap_conn_find(e->identity_resolved.conn_handle, &d))
-            s_known_peer = s_known_peer || bonded(&d.peer_id_addr);
-        break;
     case BLE_GAP_EVENT_ENC_CHANGE:
         if (e->enc_change.status || ble_gap_conn_find(e->enc_change.conn_handle, &d) || !d.sec_state.encrypted || !d.sec_state.bonded) {
             ble_gap_terminate(e->enc_change.conn_handle, BLE_ERR_AUTH_FAIL);
             break;
         }
-        // Neue Handys nur, solange das Gerät am USB-Kabel steckt. So kann in
-        // der Halle niemand Fremdes koppeln, und es braucht keinen Taster.
-        if (!s_known_peer && !power_usb()) {
-            ESP_LOGW(TAG, "Kopplung abgelehnt: kein USB");
-            ble_store_util_delete_peer(&d.peer_id_addr);
-            ble_gap_terminate(e->enc_change.conn_handle, BLE_ERR_AUTH_FAIL);
-            break;
-        }
-        s_known_peer = true;
+        // Neue Handys sind hier schon ausgesiebt, siehe housekeeping().
         s_secure = true;
+        s_active_us = esp_timer_get_time();
         break;
     case BLE_GAP_EVENT_REPEAT_PAIRING:
-        // Bekanntes Handy will neu koppeln (App neu installiert): nur am USB.
-        if (!power_usb() || ble_gap_conn_find(e->repeat_pairing.conn_handle, &d))
+        // Bekanntes Handy will neu koppeln (App neu installiert): nur kurz nach dem Einstecken.
+        if (!s_pairing || ble_gap_conn_find(e->repeat_pairing.conn_handle, &d))
             return BLE_GAP_REPEAT_PAIRING_IGNORE;
         ble_store_util_delete_peer(&d.peer_id_addr);
         return BLE_GAP_REPEAT_PAIRING_RETRY;
@@ -374,10 +444,10 @@ static int on_gap(struct ble_gap_event *e, void *arg)
     return 0;
 }
 
-// Voller Schlüsselspeicher: nur am USB das älteste Handy verdrängen.
+// Voller Schlüsselspeicher: nur beim erlaubten Koppeln das älteste Handy verdrängen.
 static int on_store_status(struct ble_store_status_event *e, void *arg)
 {
-    return power_usb() ? ble_store_util_status_rr(e, arg) : BLE_HS_ESTORE_CAP;
+    return s_pairing ? ble_store_util_status_rr(e, arg) : BLE_HS_ESTORE_CAP;
 }
 
 static void advertise(void)
@@ -409,23 +479,24 @@ static void host_task(void *arg)
     nimble_port_freertos_deinit();
 }
 
-bool ble_connected(void) { return s_conn != BLE_HS_CONN_HANDLE_NONE; }
+bool ble_connected(void) { return s_conn != BLE_HS_CONN_HANDLE_NONE && s_secure; }
 
-void ble_init(void)
+esp_err_t ble_init(void)
 {
     s_requests = xQueueCreate(8, sizeof(request_t));
     s_live_q = xQueueCreate(4, sizeof(live_msg_t));
-    ESP_ERROR_CHECK(nimble_port_init());
+    ESP_RETURN_ON_ERROR(nimble_port_init(), TAG, "Funk");
     ble_hs_cfg.sync_cb = on_sync;
     ble_hs_cfg.store_status_cb = on_store_status;
     ble_hs_cfg.sm_io_cap = BLE_HS_IO_NO_INPUT_OUTPUT;
+    ble_hs_cfg.sm_sec_lvl = 1; // housekeeping() öffnet
     ble_hs_cfg.sm_bonding = 1;
     ble_hs_cfg.sm_sc = 1;
     ble_hs_cfg.sm_our_key_dist = ble_hs_cfg.sm_their_key_dist = BLE_SM_PAIR_KEY_DIST_ENC | BLE_SM_PAIR_KEY_DIST_ID;
     ble_svc_gap_init();
     ble_svc_gatt_init();
-    ESP_ERROR_CHECK(ble_gatts_count_cfg(s_services));
-    ESP_ERROR_CHECK(ble_gatts_add_svcs(s_services));
+    if (ble_gatts_count_cfg(s_services) || ble_gatts_add_svcs(s_services))
+        return ESP_FAIL;
     uint8_t mac[6];
     char name[16];
     esp_read_mac(mac, ESP_MAC_BASE);
@@ -434,5 +505,6 @@ void ble_init(void)
     ble_store_config_init();
     xTaskCreatePinnedToCore(app_task, "app", 6144, NULL, 5, NULL, 0);
     nimble_port_freertos_init(host_task);
+    return ESP_OK;
 }
 #endif

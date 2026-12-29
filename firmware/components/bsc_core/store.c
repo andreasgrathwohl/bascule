@@ -38,25 +38,107 @@ static int oldest(const bsc_store_t *s)
     return best;
 }
 
-static bool page_of(bsc_store_t *s, const bsc_session_t *e, uint32_t seq)
+typedef enum { PAGE_MINE, PAGE_FOREIGN, PAGE_UNCLEAR } page_state_t;
+static page_state_t look(bsc_store_t *s, const bsc_session_t *e, uint32_t seq)
 {
-    return s->dev.read(s->dev.ctx, BSC_SLOTS + (e->first_page + seq) % s->ring, s->buf) &&
-           bsc_page_valid(s->buf, e->id, seq);
+    if (!s->dev.read(s->dev.ctx, BSC_SLOTS + (e->first_page + seq) % s->ring, s->buf))
+        return PAGE_UNCLEAR;
+    if (bsc_page_valid(s->buf, e->id, seq))
+        return PAGE_MINE;
+    bsc_page_header_t h;
+    memcpy(&h, s->buf, sizeof h);
+    return bsc_page_valid(s->buf, h.session_id, h.seq) ? PAGE_FOREIGN : PAGE_UNCLEAR;
 }
 
-// Seiten entstehen streng der Reihe nach, also ist "gültig" monoton und das
-// Ende per Halbierung in rund 18 Schritten gefunden.
+// Seiten entstehen streng der Reihe nach, also ist "gehört dazu" monoton und das
+// Ende per Halbierung gefunden. Eine kaputte oder leere Seite allein beweist das
+// Ende aber nicht: Erst wenn dahinter, über mehr als einen ganzen Löschblock,
+// nichts mehr vom Ritt kommt, ist er dort zu Ende.
+#define END_SEARCH 128u
 static uint32_t find_end(bsc_store_t *s, const bsc_session_t *e, uint32_t max)
 {
     uint32_t lo = 0, hi = max;
     while (lo < hi) {
-        uint32_t mid = lo + (hi - lo) / 2;
-        if (page_of(s, e, mid))
-            lo = mid + 1;
+        const uint32_t mid = lo + (hi - lo) / 2;
+        uint32_t at = mid;
+        page_state_t p = look(s, e, at);
+        while (p == PAGE_UNCLEAR && at - mid < END_SEARCH && at + 1 < hi)
+            p = look(s, e, ++at);
+        if (p == PAGE_MINE)
+            lo = at + 1;
         else
             hi = mid;
     }
     return lo;
+}
+
+// Ritte liegen lückenlos hintereinander. Belegt ist deshalb alles vom ältesten bis
+// head, auch wenn dazwischen ein Verzeichniseintrag verloren ging.
+static void recount(bsc_store_t *s)
+{
+    const int i = oldest(s);
+    s->used = 0;
+    if (i < 0)
+        return;
+    s->used = (s->head + s->ring - s->slots[i].first_page) % s->ring;
+    for (unsigned k = 0; !s->used && k < BSC_SLOTS; k++)
+        if (live(&s->slots[k]) && s->slots[k].page_count)
+            s->used = s->ring;
+}
+
+// Ist ein Verzeichniseintrag unlesbar, verrät ihn die erste Seite seines Ritts:
+// Sie liegt genau dort, wo ein anderer Ritt endet.
+static bool rescue_at(bsc_store_t *s, uint32_t page)
+{
+    bsc_page_header_t h;
+    if (!s->dev.read(s->dev.ctx, BSC_SLOTS + page, s->buf))
+        return false;
+    memcpy(&h, s->buf, sizeof h);
+    if (h.seq || !h.session_id || !bsc_page_valid(s->buf, h.session_id, 0))
+        return false;
+    bsc_session_t *e = &s->slots[h.session_id % BSC_SLOTS];
+    if (e->magic == SLOT_MAGIC)
+        return false;
+    *e = (bsc_session_t){.magic = SLOT_MAGIC, .id = h.session_id, .first_page = page, .flags = BSC_SESSION_OPEN};
+    bsc_rec_header_t r;
+    memcpy(&r, s->buf + BSC_HEADER_SIZE, sizeof r);
+    if (r.type == BSC_REC_META) {
+        e->role = s->buf[BSC_HEADER_SIZE + sizeof r];
+        e->sport = s->buf[BSC_HEADER_SIZE + sizeof r + 1];
+    }
+    return true;
+}
+
+static void rescue(bsc_store_t *s)
+{
+    rescue_at(s, 0);
+    for (bool found = true; found;) {
+        found = false;
+        for (unsigned i = 0; i < BSC_SLOTS; i++) {
+            const bsc_session_t e = s->slots[i];
+            if (e.magic != SLOT_MAGIC || e.flags & BSC_SESSION_OPEN)
+                continue;
+            found |= rescue_at(s, (e.first_page + e.page_count) % s->ring);
+        }
+    }
+}
+
+// Schließt einen Ritt, der ohne Ende im Verzeichnis steht.
+static void recover(bsc_store_t *s, unsigned i)
+{
+    bsc_session_t *n = &s->slots[i];
+    // Höchstens bis zum nächsten Ritt, beim jüngsten bis zum ältesten.
+    const bsc_session_t *next = bsc_store_next(s, n->id);
+    if (!next && oldest(s) != (int)i)
+        next = &s->slots[oldest(s)];
+    uint32_t max = next ? (next->first_page + s->ring - n->first_page) % s->ring : 0;
+    n->page_count = find_end(s, n, max ? max : s->ring);
+    n->flags = (uint8_t)((n->flags & ~BSC_SESSION_OPEN) | BSC_SESSION_RECOVERED);
+    if (!n->page_count)
+        n->flags |= BSC_SESSION_FREE;
+    // Schlägt das Schreiben fehl, bleibt der Ritt trotzdem lesbar.
+    if (save_slot(s, i))
+        s->dev.sync(s->dev.ctx);
 }
 
 bsc_store_result_t bsc_store_mount(bsc_store_t *s, bsc_device_t dev)
@@ -68,41 +150,59 @@ bsc_store_result_t bsc_store_mount(bsc_store_t *s, bsc_device_t dev)
     if (dev.pages <= BSC_SLOTS + 1)
         return BSC_STORE_STATE;
     s->ring = dev.pages - BSC_SLOTS;
+    bool unreadable = false;
 
-    int newest = -1;
     for (unsigned i = 0; i < BSC_SLOTS; i++) {
         bsc_session_t e;
-        if (!dev.read(dev.ctx, i, s->buf))
-            return BSC_STORE_IO;
+        if (!dev.read(dev.ctx, i, s->buf)) {
+            // Ein kaputter Eintrag darf den Rest nicht sperren. Neu beschreiben heilt ihn:
+            // Der NAND-Treiber legt die Seite dabei woanders ab.
+            memset(s->buf, 0xff, sizeof s->buf);
+            dev.write(dev.ctx, i, s->buf);
+            unreadable = true;
+            continue;
+        }
         memcpy(&e, s->buf, sizeof e);
         if (e.magic != SLOT_MAGIC || e.crc != slot_crc(&e) || e.id % BSC_SLOTS != i ||
             e.first_page >= s->ring || e.page_count > s->ring)
             continue;
         s->slots[i] = e;
-        if (e.id >= s->next_id)
-            s->next_id = e.id + 1;
-        if (live(&e) && (newest < 0 || e.id > s->slots[newest].id))
+    }
+    // Vor dem Schließen: Das Ende eines offenen Ritts begrenzt der nächste.
+    rescue(s);
+    for (unsigned i = 0; i < BSC_SLOTS; i++)
+        if (live(&s->slots[i]) && s->slots[i].flags & BSC_SESSION_OPEN)
+            recover(s, i);
+    rescue(s); // hinter einem eben geschlossenen Ritt
+    for (unsigned i = 0; i < BSC_SLOTS; i++)
+        if (live(&s->slots[i]) && s->slots[i].flags & BSC_SESSION_OPEN)
+            recover(s, i);
+
+    int newest = -1;
+    for (unsigned i = 0; i < BSC_SLOTS; i++) {
+        const bsc_session_t *e = &s->slots[i];
+        if (e->magic != SLOT_MAGIC)
+            continue;
+        if (e->id >= s->next_id)
+            s->next_id = e->id + 1;
+        // Auch freigegebene zählen: Hinter dem jüngsten Ritt geht es weiter.
+        if (newest < 0 || e->id > s->slots[newest].id)
             newest = (int)i;
     }
-    if (newest < 0)
-        return BSC_STORE_OK;
-
-    bsc_session_t *n = &s->slots[newest];
-    if (n->flags & BSC_SESSION_OPEN) {
-        n->page_count = find_end(s, n, s->ring);
-        n->flags = (uint8_t)((n->flags & ~BSC_SESSION_OPEN) | BSC_SESSION_RECOVERED);
-        if (!n->page_count)
-            n->flags |= BSC_SESSION_FREE;
-        // Beim Anlegen steht der Eintrag vor den Daten. Er ist deshalb
-        // der einzige, der offen sein kann.
-        if (!save_slot(s, (unsigned)newest) || !dev.sync(dev.ctx))
-            return BSC_STORE_IO;
-    }
-    s->head = (n->first_page + n->page_count) % s->ring;
-    for (unsigned i = 0; i < BSC_SLOTS; i++)
-        if (live(&s->slots[i]))
-            s->used += s->slots[i].page_count;
+    // Der verlorene Eintrag kann der jüngste gewesen sein. Seine Nummer nie wieder
+    // vergeben, sonst gälten alte Seiten als Teil eines neuen Ritts.
+    if (unreadable)
+        s->next_id += BSC_SLOTS;
+    if (newest >= 0)
+        s->head = (s->slots[newest].first_page + s->slots[newest].page_count) % s->ring;
+    recount(s);
     return BSC_STORE_OK;
+}
+
+void bsc_store_reserve_ids(bsc_store_t *s, uint32_t last_used)
+{
+    if (s->next_id <= last_used)
+        s->next_id = last_used + 1;
 }
 
 // Gibt den ältesten Ritt frei, aber nur, wenn die App ihn bestätigt hat.
@@ -114,7 +214,7 @@ static bsc_store_result_t release_oldest(bsc_store_t *s)
     s->slots[i].flags |= BSC_SESSION_FREE;
     if (!save_slot(s, (unsigned)i))
         return BSC_STORE_IO;
-    s->used -= s->slots[i].page_count;
+    recount(s);
     return BSC_STORE_OK;
 }
 

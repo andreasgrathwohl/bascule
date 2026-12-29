@@ -21,7 +21,9 @@ static stmdev_ctx_t s_imu;
 // dessen Register sind beim 16X reserviert und bleiben unberührt.
 #define LSM6DSV16X_ID 0x70
 static bool s_high_g;
-static volatile uint64_t s_pps_us;
+static portMUX_TYPE s_pps_lock = portMUX_INITIALIZER_UNLOCKED; // 64 Bit, geschrieben auf dem anderen Kern
+static uint64_t s_pps_us;
+static bool s_gnss_ok;
 static volatile bool s_gnss_on;
 static volatile bool s_gnss_setup;
 
@@ -61,6 +63,21 @@ static int32_t imu_reset(void)
     return e ? e : v & 1;
 }
 
+// Diese Einstellungen müssen stehen bleiben. Verliert der Sensor sie (Stromdelle,
+// Entladung), liefert er still nichts oder Falsches, ohne dass SPI einen Fehler meldet.
+static const uint8_t WATCHED[] = {LSM6DSV80X_FIFO_CTRL3, LSM6DSV80X_FIFO_CTRL4, LSM6DSV80X_CTRL1, LSM6DSV80X_CTRL2, LSM6DSV80X_CTRL6, LSM6DSV80X_CTRL8};
+static uint8_t s_expected[sizeof WATCHED];
+static uint64_t s_last_data_us; // letzte Probe oder Start der Messung
+static bool s_imu_running;
+
+static bool read_watched(uint8_t *out)
+{
+    for (unsigned i = 0; i < sizeof WATCHED; i++)
+        if (reg_read(NULL, WATCHED[i], &out[i], 1))
+            return false;
+    return true;
+}
+
 static esp_err_t imu_start(void)
 {
     uint8_t id = 0;
@@ -86,13 +103,29 @@ static esp_err_t imu_start(void)
         e |= lsm6dsv80x_set_hg_xl_data_rate(&s_imu, LSM6DSV80X_HG_XL_ODR_AT_480Hz, 1);
     delay_ms(100); // Einschwingen des Kreisels
     e |= lsm6dsv80x_set_fifo_mode(&s_imu, LSM6DSV80X_STREAM_MODE);
-    return e ? ESP_FAIL : ESP_OK;
+    if (e || !read_watched(s_expected))
+        return ESP_FAIL;
+    s_last_data_us = (uint64_t)esp_timer_get_time();
+    return ESP_OK;
 }
 
-static void IRAM_ATTR on_pps(void *arg) { (void)arg; s_pps_us = (uint64_t)esp_timer_get_time(); }
+static void IRAM_ATTR on_pps(void *arg)
+{
+    (void)arg;
+    const uint64_t t = (uint64_t)esp_timer_get_time();
+    portENTER_CRITICAL_ISR(&s_pps_lock);
+    s_pps_us = t;
+    portEXIT_CRITICAL_ISR(&s_pps_lock);
+}
+
+static esp_err_t gnss_init(void);
 
 esp_err_t source_init(void)
 {
+    // Ein Ritt ohne GPS ist besser als keiner.
+    s_gnss_ok = gnss_init() == ESP_OK;
+    if (!s_gnss_ok)
+        ESP_LOGE(TAG, "GPS-Anschluss nicht bereit");
     const spi_bus_config_t bus = {.sclk_io_num = PIN_IMU_SCK, .mosi_io_num = PIN_IMU_MOSI, .miso_io_num = PIN_IMU_MISO,
                                   .quadwp_io_num = -1, .quadhd_io_num = -1};
     ESP_RETURN_ON_ERROR(spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_DISABLED), TAG, "Bus");
@@ -101,8 +134,13 @@ esp_err_t source_init(void)
     ESP_RETURN_ON_ERROR(spi_bus_add_device(SPI2_HOST, &dev, &s_spi), TAG, "Gerät");
     s_imu = (stmdev_ctx_t){.write_reg = reg_write, .read_reg = reg_read, .mdelay = delay_ms};
     delay_ms(20);
-    ESP_RETURN_ON_ERROR(imu_start(), TAG, "Bewegungssensor");
+    for (int i = 0; i < 3 && !s_imu_running; i++)
+        s_imu_running = imu_start() == ESP_OK;
+    return s_imu_running ? ESP_OK : ESP_FAIL;
+}
 
+static esp_err_t gnss_init(void)
+{
     const gpio_config_t en = {.pin_bit_mask = 1ULL << PIN_GNSS_EN, .mode = GPIO_MODE_OUTPUT};
     ESP_RETURN_ON_ERROR(gpio_config(&en), TAG, "GPS-Schalter");
     gpio_set_level(PIN_GNSS_EN, 0);
@@ -118,34 +156,54 @@ esp_err_t source_init(void)
     return gpio_isr_handler_add(PIN_GNSS_PPS, on_pps, NULL);
 }
 
-float source_ticks_per_sample(void) { return 1e6f / (BSC_ODR_HZ * 21.75f); }
-float source_tick_us(void) { return 21.75f; }
+// Zeittakt und Messrate kommen aus demselben Schwinger: 46080 Schritte je Sekunde bei
+// 480 Hz, also genau 96 je Probe. Die 21,75 µs im Datenblatt sind gerundet.
+float source_ticks_per_sample(void) { return 96; }
+float source_tick_us(void) { return 1e6f / 46080; }
 
-esp_err_t source_poll(bsc_fifo_t *f, bool *overrun)
+esp_err_t source_poll(bsc_fifo_t *f, uint8_t *events)
 {
-    static uint8_t errors;
+    static uint8_t errors, polls;
     lsm6dsv80x_fifo_status_t st;
-    int32_t e = lsm6dsv80x_get_fifo_status(&s_imu, &st);
+    if (!s_spi)
+        return ESP_FAIL;
+    bool data = false;
+    int32_t e = s_imu_running ? lsm6dsv80x_get_fifo_status(&s_imu, &st) : -1;
     if (!e) {
-        *overrun = st.fifo_ovr;
+        *events = st.fifo_ovr ? SOURCE_OVERRUN : 0;
         for (uint16_t n = st.fifo_level; n && !e; n--) {
             uint8_t w[7];
             e = reg_read(NULL, LSM6DSV80X_FIFO_DATA_OUT_TAG, w, 7);
-            if (!e) // Kennung in Bit 7:3, Zähler in Bit 2:1
-                bsc_fifo_word(f, w[0] >> 3, w[0] >> 1 & 3, w + 1);
+            if (e)
+                break;
+            // Kennung in Bit 7:3, Zähler in Bit 2:1. Ohne Antwort kommen nur Nullen oder Einsen.
+            const uint8_t tag = w[0] >> 3;
+            data |= tag == 0x01 || tag == 0x02;
+            bsc_fifo_word(f, tag, w[0] >> 1 & 3, w + 1);
         }
     }
-    if (!e) {
-        errors = 0;
+    const uint64_t now = (uint64_t)esp_timer_get_time();
+    if (data)
+        s_last_data_us = now;
+    bool lost_config = false;
+    if (!e && ++polls % 16 == 0) { // etwa einmal je Sekunde
+        uint8_t v[sizeof WATCHED];
+        lost_config = !read_watched(v) || memcmp(v, s_expected, sizeof v);
+    }
+    errors = e ? errors + 1 : 0;
+    // Bei 480 Hz liegt nach 60 ms immer etwas an.
+    if (!lost_config && errors < 3 && s_imu_running && now - s_last_data_us < 400000)
         return ESP_OK;
-    }
-    // Hängt der Sensor, neu aufsetzen. Der Zeittakt beginnt dabei von vorn.
-    if (++errors >= 3 && imu_start() == ESP_OK) {
-        ESP_LOGW(TAG, "Bewegungssensor neu gestartet");
-        f->have_ts = f->slot_open = false;
-        errors = 0;
-    }
-    return ESP_FAIL;
+    const uint64_t since = s_last_data_us;
+    s_imu_running = imu_start() == ESP_OK;
+    if (!s_imu_running)
+        return ESP_FAIL;
+    // Der Zeittakt des Sensors beginnt von vorn; die Lücke misst die Uhr des Rechners.
+    ESP_LOGW(TAG, "Bewegungssensor neu gestartet");
+    bsc_fifo_restart(f, since ? (uint32_t)((s_last_data_us - since) * BSC_ODR_HZ / 1000000) : 0);
+    errors = 0;
+    *events |= since ? SOURCE_RESTARTED : 0;
+    return ESP_OK;
 }
 
 uint32_t source_ticks_now(void)
@@ -164,7 +222,7 @@ int16_t source_temperature_c10(void)
 
 void source_gnss_power(bool on)
 {
-    if (on == s_gnss_on)
+    if (on == s_gnss_on || !s_gnss_ok)
         return;
     // Aus: Sendeleitung auf low, sonst speist sie das GPS über seine Schutzdioden.
     if (!on)
@@ -172,17 +230,40 @@ void source_gnss_power(bool on)
     // Der Zeitpuls darf beim Start des GPS nicht nach unten gezogen werden.
     gpio_set_pull_mode(PIN_GNSS_PPS, on ? GPIO_FLOATING : GPIO_PULLDOWN_ONLY);
     gpio_set_level(PIN_GNSS_EN, on);
-    if (on)
+    if (on) {
+        // Erst wenn die Spannung am GPS steht, darf die Sendeleitung auf high.
+        delay_ms(5);
         uart_set_line_inverse(UART_NUM_1, UART_SIGNAL_INV_DISABLE);
+    }
     s_gnss_setup = on;
     s_gnss_on = on;
+    portENTER_CRITICAL(&s_pps_lock);
     s_pps_us = 0;
+    portEXIT_CRITICAL(&s_pps_lock);
+}
+
+// Schickt eine Einstellung und wartet auf die Quittung.
+static int gnss_send(const uint8_t *msg, size_t n)
+{
+    static bsc_ubx_t u;
+    uart_flush_input(UART_NUM_1);
+    uart_write_bytes(UART_NUM_1, msg, n);
+    const int64_t until = esp_timer_get_time() + 1000000;
+    while (s_gnss_on && esp_timer_get_time() < until) {
+        uint8_t b;
+        if (uart_read_bytes(UART_NUM_1, &b, 1, pdMS_TO_TICKS(50)) == 1 && bsc_ubx_byte(&u, b)) {
+            const int ack = bsc_ubx_ack(&u);
+            if (ack)
+                return ack;
+        }
+    }
+    return 0;
 }
 
 static void gnss_configure(void)
 {
     // Nach jedem Einschalten stehen 9600 Baud und Textausgabe an.
-    uint8_t msg[80];
+    uint8_t msg[80], sig[40];
     size_t n = bsc_ubx_config(msg, sizeof msg, GNSS_BAUD, 100);
     delay_ms(500);
     uart_set_baudrate(UART_NUM_1, 9600);
@@ -190,8 +271,13 @@ static void gnss_configure(void)
     uart_wait_tx_done(UART_NUM_1, pdMS_TO_TICKS(200));
     delay_ms(100);
     uart_set_baudrate(UART_NUM_1, GNSS_BAUD);
-    uart_flush_input(UART_NUM_1);
-    uart_write_bytes(UART_NUM_1, msg, n); // falls das GPS schon schnell lief
+    // Erst die Satellitensysteme: Mit allen vieren hält das GPS 10 Hz nicht. Danach startet
+    // sein Empfang neu und die Ausgabe wird noch einmal gesetzt.
+    const int a = gnss_send(sig, bsc_ubx_signals(sig, sizeof sig));
+    delay_ms(600);
+    const int b = gnss_send(msg, n);
+    if (a != 1 || b != 1)
+        ESP_LOGW(TAG, "GPS-Einstellung nicht bestätigt (Systeme %d, Ausgabe %d)", a, b);
 }
 
 bool source_gnss_read(bsc_gnss_t *out)
@@ -216,7 +302,9 @@ bool source_gnss_read(bsc_gnss_t *out)
     do {
         if (bsc_ubx_byte(&u, b[0]) && bsc_ubx_pvt(&u, out)) {
             last_us = out->rx_us = (uint64_t)esp_timer_get_time();
+            portENTER_CRITICAL(&s_pps_lock);
             out->pps_us = s_pps_us;
+            portEXIT_CRITICAL(&s_pps_lock);
             return true;
         }
     } while (uart_read_bytes(UART_NUM_1, b, 1, 0) == 1);
@@ -225,6 +313,8 @@ bool source_gnss_read(bsc_gnss_t *out)
 
 void source_prepare_sleep(void)
 {
+    if (!s_spi)
+        return;
     lsm6dsv80x_set_fifo_mode(&s_imu, LSM6DSV80X_BYPASS_MODE);
     if (s_high_g)
         lsm6dsv80x_set_hg_xl_data_rate(&s_imu, LSM6DSV80X_HG_XL_ODR_OFF, 0);

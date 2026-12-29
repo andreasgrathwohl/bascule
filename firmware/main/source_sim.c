@@ -8,7 +8,7 @@
 #include <math.h>
 #include <string.h>
 
-#define TPS 95.7854f
+#define TPS 96.0f
 #define GAP_AT 12000u // nach 25 s fehlen absichtlich 37 Proben
 #define GAP_LEN 37u
 static uint32_t s_i;
@@ -17,7 +17,7 @@ static bool s_stop_sent;
 
 esp_err_t source_init(void) { s_t0 = (uint64_t)esp_timer_get_time(); return ESP_OK; }
 float source_ticks_per_sample(void) { return TPS; }
-float source_tick_us(void) { return 21.75f; }
+float source_tick_us(void) { return 1e6f / (BSC_ODR_HZ * TPS); }
 static uint64_t age(void) { return (uint64_t)esp_timer_get_time() - s_t0; }
 uint32_t source_ticks_now(void) { return (uint32_t)((double)age() / 1e6 * BSC_ODR_HZ * TPS); }
 
@@ -28,9 +28,9 @@ static void word(bsc_fifo_t *f, uint8_t tag, uint32_t i, const void *d, size_t n
     bsc_fifo_word(f, tag, i & 3, b);
 }
 
-esp_err_t source_poll(bsc_fifo_t *f, bool *overrun)
+esp_err_t source_poll(bsc_fifo_t *f, uint8_t *events)
 {
-    *overrun = false;
+    *events = 0;
     const uint32_t end = 14u * BSC_ODR_HZ + CONFIG_BSC_SIM_RIDE_S * BSC_ODR_HZ;
     for (uint32_t due = (uint32_t)(age() * BSC_ODR_HZ / 1000000); s_i < due; s_i++) {
         if (s_i >= GAP_AT && s_i < GAP_AT + GAP_LEN)
@@ -68,7 +68,7 @@ bool source_gnss_read(bsc_gnss_t *g)
     vTaskDelay(pdMS_TO_TICKS(100));
     if (!s_stop_sent && age() > (14ull + CONFIG_BSC_SIM_RIDE_S) * 1000000) {
         s_stop_sent = true;
-        recorder_command(false, true);
+        recorder_stop();
     }
     double t = (double)age() / 1e6, a = t * 5.0 / 20.0; // Zirkel, 20 m Radius, 5 m/s
     *g = (bsc_gnss_t){.rx_us = (uint64_t)esp_timer_get_time(), .unix_s = 1798531200u + (uint32_t)t, .fix = 3, .satellites = 18, .valid = 7,

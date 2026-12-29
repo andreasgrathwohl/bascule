@@ -26,6 +26,9 @@
 #define PIN_NAND_CS 34
 #define PIN_NAND_WP 33
 #define PIN_NAND_HOLD 38
+// Laderegler BQ25185, nur auf der Platine: Beim Entwicklungsboard liegt auf 1 der Speicher.
+#define PIN_CHARGE_OFF 9       // high = Laden gesperrt, 100k nach GND
+#define PIN_BATTERY_TEMP 1     // ADC1, Fühleranschluss TS über 10k. Nie treiben: länger low = Werksmodus
 #endif
 
 // GPS SAM-M10Q

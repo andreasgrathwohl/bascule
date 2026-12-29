@@ -2,10 +2,10 @@
 #include <math.h>
 #include <string.h>
 
-void bsc_ride_state_init(bsc_ride_state_t *s)
+void bsc_ride_state_init(bsc_ride_state_t *s, bool woken)
 {
     memset(s, 0, sizeof *s);
-    s->state = BSC_READY;
+    s->state = woken ? BSC_CHECKING : BSC_READY;
 }
 
 static bsc_state_t stop(bsc_ride_state_t *s, bsc_stop_reason_t why, bsc_state_t to)
@@ -40,13 +40,24 @@ bsc_state_t bsc_ride_state_tick(bsc_ride_state_t *s, const bsc_inputs_t *in)
     }
     if (in->usb)
         return s->state = BSC_DOCKED;
+    if (in->battery_low)
+        return s->state = BSC_SLEEP;
+    // Bleibt dabei, bis der Tiefschlaf beginnt: Bewegung weckt danach ohnehin.
+    if (s->state == BSC_SLEEP && !in->app_connected && !in->cmd_start)
+        return s->state;
     if (s->state == BSC_DOCKED || s->state == BSC_SLEEP) {
         s->history = 0;
         s->still_s = 0;
         s->state = BSC_READY;
     }
-    if (in->battery_low)
-        return s->state = BSC_SLEEP;
+    if (s->state == BSC_CHECKING) {
+        s->check_s++;
+        if (__builtin_popcount(s->history & ((1u << BSC_CHECK_WINDOW_S) - 1)) >= BSC_CHECK_MOVING_S)
+            s->state = BSC_READY; // die Sekunden bis hier zählen für den Ritt schon mit
+        else if (s->check_s >= BSC_CHECK_WINDOW_S)
+            s->state = BSC_SLEEP;
+        return s->state;
+    }
 
     uint32_t window = s->history & ((1u << BSC_START_WINDOW_S) - 1);
     bool riding = __builtin_popcount(window) >= BSC_START_MOVING_S && !s->hold_off;

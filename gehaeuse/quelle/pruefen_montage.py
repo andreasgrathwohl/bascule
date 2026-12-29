@@ -90,7 +90,7 @@ KF = [("Keil", k.val()) for k in keile()]
 hoch = strecke((0, 0, -14), (0, 0, -AUFLAGE), .4)     # gerechnet als Heben der Platine in die Schale, das ist dasselbe
 weg("4 Schale über Boden", boden_, [("Schale", S)], hoch, AUFLAGE)
 weg("4 Schale über Platine, Ring, Keile", P + ring_fest + KF, [("Schale", S)], hoch, .05)
-weg("4 Akku nach dem Schließen", [("Akku", dict(P)["Akku"])], [("Schale", S), ("Boden", U)], [(0, 0, 0)], .69)
+weg("4 Akku nach dem Schließen", [("Akku", dict(P)["Akku"])], [("Schale", S), ("Boden", U)], [(0, 0, 0)], .95)
 weg("4 GPS nach dem Schließen", [("GPS", dict(P)["GPS"])], [("Schale", S), ("Boden", U)], [(0, 0, 0)], .3)
 # 5. Schrauben von unten; in der Schale schneiden sie das Gewinde, dort zählt nur die Tiefe
 for i, (x, y) in enumerate((x, y) for x in (DX, -DX) for y in (DY, -DY)):

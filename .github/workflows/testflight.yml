@@ -1,0 +1,77 @@
+# Baut die iPhone-App und lädt sie zu TestFlight hoch. Start nur von Hand, nur von main.
+# Einrichtung: docs/TESTFLIGHT.md
+# Zwei Aufträge, damit fremder Code aus npm nie auf dem Rechner mit dem Apple-Schlüssel läuft.
+name: TestFlight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: testflight
+jobs:
+  bauen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: xcodebuild -version
+      - run: npm ci
+        working-directory: app
+      - run: npm run build && npx cap sync ios
+        working-directory: app
+      - name: Archiv ohne Signatur
+        run: >
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release
+          -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Bascule.xcarchive"
+          CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO archive
+        working-directory: app/ios/App
+      # tar behält Rechte und Verknüpfungen, die das Hochladen einzelner Dateien verliert
+      - run: tar -czf Bascule.tar.gz -C "$RUNNER_TEMP" Bascule.xcarchive
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archiv
+          path: Bascule.tar.gz
+          retention-days: 3
+          if-no-files-found: error
+
+  hochladen:
+    needs: bauen
+    runs-on: xcode-27
+    timeout-minutes: 30
+    environment: testflight
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: archiv
+      - run: tar -xzf Bascule.tar.gz
+      - name: Signieren und hochladen
+        env:
+          TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for name in TEAM_ID KEY_ID ISSUER_ID KEY_P8; do
+            if [ -z "${!name}" ]; then echo "::error::$name fehlt, siehe docs/TESTFLIGHT.md"; exit 1; fi
+          done
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$KEY_P8" > "$key")
+          options="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool NO "$options"
+          plutil -insert testFlightInternalTestingOnly -bool YES "$options"
+          xcodebuild -exportArchive -archivePath Bascule.xcarchive \
+            -exportOptionsPlist "$options" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"

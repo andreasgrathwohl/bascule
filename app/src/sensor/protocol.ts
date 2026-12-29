@@ -7,6 +7,7 @@ export interface Link {
   write(command: Uint8Array): Promise<void>;
   onControl: (b: Uint8Array) => void;
   onData: (b: Uint8Array) => void;
+  onLive: (b: Uint8Array) => void;
   onClosed: () => void;
   close(): Promise<void>;
 }
@@ -42,7 +43,7 @@ const RESULT = ['', 'Der Sensor versteht die Anfrage nicht.', 'Der Sensor kennt 
 /** Versatz eines Stücks ohne Daten: Diese Seite gibt der Speicher des Sensors nicht mehr her. */
 export const UNREADABLE = 0xffff;
 
-const OP = { status: 1, time: 2, sport: 3, list: 5, read: 6, confirm: 7, start: 8, stop: 9, cancel: 12, rideSport: 13 };
+const OP = { status: 1, time: 2, sport: 3, list: 5, read: 6, confirm: 7, start: 8, stop: 9, live: 10, cancel: 12, rideSport: 13 };
 
 interface Pending { op: number; resolve: (b: Uint8Array) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
 export interface Chunk { seq: number; offset: number; data: Uint8Array }
@@ -55,6 +56,8 @@ export class Sensor {
   link: Link;
   closed = false;
   onClosed = () => {};
+  /** Livebild: erste Probennummer, Proben je Mittelwert, Mittelwerte in g und Grad/s */
+  onLive = (_first: number, _step: number, _values: number[][]) => {};
   private tag = 0;
   private pending = new Map<number, Pending>();
   private reading: Reading | null = null;
@@ -65,6 +68,7 @@ export class Sensor {
     this.timeoutMs = timeoutMs;
     link.onControl = (b) => this.control(b);
     link.onData = (b) => this.data(b);
+    link.onLive = (b) => this.live(b);
     link.onClosed = () => this.fail(new SensorError(CLOSED, 'Die Verbindung zum Sensor ist abgebrochen.'));
   }
 
@@ -113,6 +117,12 @@ export class Sensor {
     this.reading.onChunk({ seq: d.getUint32(0, true), offset: d.getUint16(4, true), data: b.subarray(6) });
   }
 
+  private live(b: Uint8Array) {
+    if (b.length < 6 || !b[4] || b.length < 6 + 12 * b[5]) return;
+    const d = dv(b);
+    this.onLive(d.getUint32(0, true), b[4], Array.from({ length: b[5] }, (_, k) => Array.from({ length: 6 }, (_, c) => d.getInt16(6 + 12 * k + 2 * c, true) * (c < 3 ? LIVE_ACC : LIVE_GYRO))));
+  }
+
   private nextTag() {
     do this.tag = (this.tag + 1) & 255; while (this.pending.has(this.tag));
     return this.tag;
@@ -142,6 +152,7 @@ export class Sensor {
 
   async setTime(ms = Date.now()) { await this.request(OP.time, u32(ms % 2 ** 32, Math.floor(ms / 2 ** 32))); }
   async setSport(sport: Sport) { await this.request(OP.sport, new Uint8Array([sport])); }
+  async setLive(on: boolean) { await this.request(OP.live, new Uint8Array([on ? 1 : 0])); }
   async start() { await this.request(OP.start); }
   async stop() { await this.request(OP.stop); }
   async confirm(ride: number, pages: number) { await this.request(OP.confirm, u32(ride, pages)); }
@@ -176,5 +187,7 @@ export class Sensor {
   async close() { await this.link.close(); this.fail(new SensorError(CLOSED, 'Verbindung beendet.')); }
 }
 
+/** Maßstab des Livebilds, fest wie in firmware/main/recorder.c */
+const LIVE_ACC = 0.000488, LIVE_GYRO = 0.07;
 /** bsc_state_t aus bsc_ride_state.h */
 export const RECORDING = 2;

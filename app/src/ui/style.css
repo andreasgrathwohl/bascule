@@ -20,7 +20,7 @@ svg { display: block; }
 main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding-bottom: 28px; }
 main.wide { max-width: 1160px; }
 .nav { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
-.nav div { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; }
+.nav div { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
 .nav a { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 0.75rem; font-weight: 500; color: var(--muted); }
 .nav a[aria-current] { color: var(--ink); font-weight: 700; }
 
@@ -162,6 +162,40 @@ select.mini { width: auto; min-height: 44px; }
 div.cross-jumps { min-height: 30px; align-items: end; margin-top: 8px; }
 .cross-jumps > b { color: var(--mark-text); }
 
+/* Live: ein Bildschirm ohne Scrollen, aus der Ferne lesbar */
+.live { max-width: none; padding: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: calc(100dvh - env(safe-area-inset-top)); }
+.on-live .nav { display: none; }
+.live .now { --bg: var(--paper); --fg: var(--ink); background: var(--bg); color: var(--fg); padding: 8px 20px 20px; display: flex; flex-direction: column; min-width: 0; transition: background .4s; }
+.live[data-gait='stand'] .now { --bg: var(--stand); }
+.live[data-gait='walk'] .now { --bg: #a9c0e6; }
+.live[data-gait='trot'] .now { --bg: var(--trot); --fg: #fff; }
+.live[data-gait='canter'] .now { --bg: var(--canter); --fg: #fff; }
+.live .now :focus-visible { outline-color: currentColor; }
+.rec { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.rec i { width: 12px; height: 12px; border-radius: 6px; background: currentColor; }
+.gait-now { margin: auto 0; }
+.gait-now h1 { font-size: clamp(3.5rem, 27vw, 9rem); line-height: 1; font-stretch: 75%; }
+.gait-now h1.calm { font-size: 2.25rem; }
+.hand-now { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 10px; font-size: 1.75rem; font-weight: 700; font-stretch: 88%; line-height: 1.15; }
+.gait-now h1.calm + .hand-now { font-size: 1.125rem; font-weight: 500; }
+.beat { font-size: 1.125rem; font-weight: 600; margin-top: 4px; }
+.tally { padding: 14px 20px calc(16px + env(safe-area-inset-bottom)); display: grid; gap: 12px; align-content: start; background: var(--ground); }
+.tally .button { max-width: none; }
+.huge { font-size: 4rem; line-height: 1; font-weight: 750; font-stretch: 80%; }
+.balance { display: flex; gap: 3px; height: 14px; margin: 8px 0 6px; }
+.balance i { flex-basis: 0; background: var(--canter); border-radius: 3px; }
+.balance i + i { background: var(--walk); }
+.times { width: 100%; border-collapse: collapse; }
+.times th, .times td { padding: 5px 0; text-align: right; border-bottom: 1px solid var(--line); }
+.times th:first-child { text-align: left; }
+.times thead th { font-weight: 400; font-size: 0.8125rem; color: var(--muted); }
+.times td { font-weight: 600; font-size: 1.0625rem; }
+.times [aria-current] { background: var(--usual); }
+.jumped .huge { color: var(--mark-text); }
+.notice.good { border-left-color: var(--trot); }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.check input { width: 24px; height: 24px; flex: none; accent-color: var(--ink); }
+
 @media (min-width: 760px) {
   .noted { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
   [data-part] .strip { margin-right: 0; padding-right: 0; }
@@ -189,6 +223,19 @@ div.cross-jumps { min-height: 30px; align-items: end; margin-top: 8px; }
   .nav { grid-column: 1; grid-row: 1 / span 9; height: 100dvh; top: 0; bottom: auto; border-top: 0; border-right: 1px solid var(--line); padding: 20px 8px; }
   .nav div { grid-template-columns: 1fr; gap: 12px; }
   .nav a { min-height: 64px; }
+  .app.on-live { display: flex; }
+  .live .now { padding: 14px 36px 32px; }
+  .gait-now h1 { font-size: clamp(6rem, 25vw, 14rem); }
+  .hand-now { font-size: 2.75rem; } .beat { font-size: 1.5rem; }
+  .tally { padding: 24px 36px; gap: 18px; }
+  .tally .big { font-size: 2.5rem; } .huge { font-size: 6rem; }
+  .times td, .times tbody th { font-size: 1.375rem; padding: 8px 0; }
+}
+@media (min-width: 760px) and (orientation: landscape), (orientation: landscape) and (max-height: 500px) {
+  .live { grid-template-rows: none; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
+  .gait-now h1 { font-size: clamp(3.5rem, 16vw, 14rem); }
+  .tally { align-content: center; }
+  .live .now { position: sticky; top: 0; max-height: 100dvh; }
 }
 .pane { background: var(--paper); border-right: 1px solid var(--line); height: 100dvh; position: sticky; top: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; }
 .pane .who { font-size: 1.25rem; font-weight: 700; font-stretch: 88%; }

@@ -32,3 +32,10 @@ ohne fremde Pakete, läuft unverändert am PC und später in der App.
 - Auf schrägem Boden stimmt die Sprunghöhe schlechter. Das GPS schwankt in echt anders als im künstlichen Ritt, vor allem unter Bäumen.
 - GPS kommt zehnmal pro Sekunde. Mit den Bewegungsdaten verrechnet würden Tempo und Zeit je Sprung genauer; das fehlt noch.
 - Tölt und Pass sind nicht vorgesehen.
+
+## Livebild
+
+`src/live.ts` rechnet laufend auf den letzten zwölf Sekunden, mit den Mittelwerten (60 Hz),
+die der Sensor per Bluetooth schickt. Gangart nach höchstens fünf Sekunden, ein Sprung gut
+eine Sekunde nach der Landung. An künstlichen Ritten geprüft: Zeiten je Gangart und Hand
+weichen höchstens fünf Sekunden vom fertigen Ritt ab.

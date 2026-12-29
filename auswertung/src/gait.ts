@@ -10,11 +10,11 @@ export const GAIT_LIMITS = {
   minSpanS: 2,
 };
 
-const WINDOW = 4 * FS, HOP = FS / 2;
+export const WINDOW = 4 * FS, HOP = FS / 2;
 
-interface Frame { gait: Gait | null; hz: number }
+export interface Frame { gait: Gait | null; hz: number }
 
-function classify(s: Signal, from: number): Frame {
+export function classify(s: Signal, from: number): Frame {
   const to = from + WINDOW;
   let ok = 0, sum = 0, sum2 = 0;
   for (let i = from; i < to; i++) if (s.valid[i]) { ok++; sum += s.up[i]; sum2 += s.up[i] ** 2; }
@@ -39,6 +39,11 @@ function classify(s: Signal, from: number): Frame {
 export function findGaits(s: Signal): Span<Gait>[] {
   const frames: Frame[] = [];
   for (let from = 0; from + WINDOW <= s.n; from += HOP) frames.push(classify(s, from));
+  return joinFrames(frames, s.n);
+}
+
+/** Fenster im Abstand HOP zu Abschnitten; n = Länge in Proben */
+export function joinFrames(frames: Frame[], n: number): Span<Gait>[] {
   if (!frames.length) return [];
   // Mehrheit über 5 Fenster nimmt einzelne Ausreißer (Sprung, Stolpern) weg.
   const votes = frames.map((_, i) => {
@@ -51,7 +56,7 @@ export function findGaits(s: Signal): Span<Gait>[] {
   votes.forEach((g, i) => {
     // Jedes Fenster steht für die halbe Sekunde um seine Mitte.
     const from = i ? (i * HOP + WINDOW / 2 - HOP / 2) / FS : 0;
-    const to = i === votes.length - 1 ? s.n / FS : (i * HOP + WINDOW / 2 + HOP / 2) / FS;
+    const to = i === votes.length - 1 ? n / FS : (i * HOP + WINDOW / 2 + HOP / 2) / FS;
     const last = spans.at(-1);
     if (last && last.value === g) last.to = to;
     else spans.push({ from, to, value: g });

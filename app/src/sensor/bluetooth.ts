@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import type { Link } from './protocol.ts';
 
 const uuid = (n: number) => `b15c000${n}-a257-4d3e-8f6c-912b5e0d7a41`;
-const SERVICE = uuid(1), CONTROL = uuid(2), DATA = uuid(3);
+const SERVICE = uuid(1), CONTROL = uuid(2), DATA = uuid(3), LIVE = uuid(4);
 const bytes = (d: DataView) => new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -35,7 +35,7 @@ async function open(choose: boolean): Promise<Link> {
 
   const { id, name } = device;
   const link: Link = {
-    id, name, onControl: () => {}, onData: () => {}, onClosed: () => {},
+    id, name, onControl: () => {}, onData: () => {}, onLive: () => {}, onClosed: () => {},
     write: (b) => BleClient.write(id, SERVICE, CONTROL, new DataView(b.buffer, b.byteOffset, b.byteLength)),
     close: () => BleClient.disconnect(id),
   };
@@ -46,6 +46,7 @@ async function open(choose: boolean): Promise<Link> {
       try {
         await BleClient.startNotifications(id, SERVICE, CONTROL, (v) => link.onControl(bytes(v)));
         await BleClient.startNotifications(id, SERVICE, DATA, (v) => link.onData(bytes(v)));
+        await BleClient.startNotifications(id, SERVICE, LIVE, (v) => link.onLive(bytes(v)));
         break;
       } catch (e) { if (n >= 9) throw e; await wait(1000); }
     }

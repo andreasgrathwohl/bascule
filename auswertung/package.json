@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/analyse.ts", "./recording": "./src/recording.ts", "./horse": "./src/horse.ts" },
+  "exports": { ".": "./src/analyse.ts", "./recording": "./src/recording.ts", "./live": "./src/live.ts", "./horse": "./src/horse.ts" },
   "engines": { "node": ">=22.18" },
   "scripts": {
     "test": "node --test 'test/*.test.ts'",

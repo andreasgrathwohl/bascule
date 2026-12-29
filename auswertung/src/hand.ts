@@ -1,6 +1,8 @@
 import { FS, smooth, type Signal } from './signal.ts';
 import type { Gait, Hand, Span } from './types.ts';
 
+type Turning = Pick<Signal, 'n' | 'yaw' | 'valid'>;
+
 export const HAND_LIMITS = {
   /** Grad/s: darunter gilt der Weg als gerade. Fängt den Nullfehler des Kreisels ab. */
   turnDps: 4,
@@ -11,7 +13,7 @@ export const HAND_LIMITS = {
 };
 
 /** Eigener Nullpunkt des Kreisels aus den Zeiten, in denen das Pferd steht. */
-function bias(yaw: Float64Array, s: Signal, gaits: Span<Gait>[]): number {
+function bias(yaw: Float64Array, s: Turning, gaits: Span<Gait>[]): number {
   const v: number[] = [];
   for (const g of gaits) if (g.value === 'stand') for (let i = Math.ceil((g.from + 1) * FS); i < (g.to - 1) * FS; i += 12) if (s.valid[i]) v.push(yaw[i]);
   if (v.length < 30) return 0;
@@ -24,7 +26,7 @@ function bias(yaw: Float64Array, s: Signal, gaits: Span<Gait>[]): number {
  * Folgt der Richtung des Pferds. Die Hand wechselt dort, wo der Bogen beginnt,
  * der es um mehr als eine Ecke andersherum führt.
  */
-export function findHands(s: Signal, gaits: Span<Gait>[]): { spans: Span<Hand>[]; changes: number } {
+export function findHands(s: Turning, gaits: Span<Gait>[]): { spans: Span<Hand>[]; changes: number } {
   const yaw = smooth(s.yaw, s.valid, FS);
   const zero = bias(yaw, s, gaits);
   const turning = (i: number) => s.valid[i] === 1 && Math.abs(yaw[i] - zero) > HAND_LIMITS.turnDps;

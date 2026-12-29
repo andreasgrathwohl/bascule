@@ -58,7 +58,7 @@ class BrowserFiles implements Files {
   async remove(name: string) { await this.run('readwrite', (s) => wrap(s.delete(this.all(name)))); }
 }
 
-function toBase64(b: Uint8Array) {
+export function toBase64(b: Uint8Array) {
   let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s);

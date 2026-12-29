@@ -28,6 +28,20 @@ async function walk(name, viewport) {
   await page.getByRole('button', { name: 'Einzelne Ritte anders zuordnen' }).click();
   assert.equal(await page.getByLabel('Pferd für Ritt 8', { exact: true }).locator('option:checked').innerText(), 'Luna');
   await shot('3-verbunden');
+  // Livebild: Der Beispielsensor spielt einen Ritt in echter Geschwindigkeit ab.
+  await page.getByRole('link', { name: 'Livebild ansehen' }).click();
+  await page.getByRole('button', { name: 'Aufnahme starten' }).click();
+  await page.getByText(/^Aufnahme 0:/).waitFor();
+  await page.locator('.live[data-gait="walk"]').waitFor({ timeout: 15000 });
+  await page.locator('.hand-now', { hasText: 'Hand' }).waitFor({ timeout: 45000 });
+  for (const [i, x] of ['Dressur', 'Springen', 'Gelände'].entries()) {
+    await page.getByRole('button', { name: x, exact: true }).click(); await shot(`3${'abc'[i]}-live`); await fits(`Live ${x}`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), `${name}: Live ${x} braucht Scrollen`);
+  }
+  assert.deepEqual(await page.$$eval('button, a, select', (l) => l.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent)), [], `${name}: zu kleine Tippflächen in Live`);
+  await page.getByRole('button', { name: 'Aufnahme beenden' }).click();
+  await page.getByRole('button', { name: 'Beenden', exact: true }).click();
+  await page.getByRole('heading', { name: 'Sensor' }).waitFor();
   await page.getByRole('button', { name: 'Übertragen und auswerten' }).click();
   await page.getByText('Ritt 2 von 22').waitFor({ timeout: 60000 }); await shot("4-uebertragen");
   // Anhalten und fortsetzen
@@ -93,6 +107,29 @@ async function walk(name, viewport) {
   await page.locator('button.cross-jumps').first().waitFor(); assert.equal(await page.locator('button.cross-jumps').count(), 5); await shot('13-spruenge');
   assert.deepEqual(await tiny(), [], `${name}: zu kleine Tippflächen im Gelände`);
   await page.getByRole('button', { name: 'Sprung 2 auf der Strecke zeigen' }).click(); await page.getByRole('heading', { name: /^Sprung 2/ }).waitFor();
+  // Sicherung: speichern, auf einem zweiten Gerät einspielen
+  await page.getByRole('link', { name: 'Sicherung' }).click();
+  await page.getByText('21 Ritte', { exact: false }).first().waitFor(); await fits('Sicherung'); await short('Sicherung', 1.05);
+  const [file] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Sicherung erstellen' }).click()]);
+  await page.getByText('Sicherung erstellt').waitFor(); await shot('14-gesichert');
+  assert.match(file.suggestedFilename(), /^Bascule-.*\.bascule$/);
+  const path = await file.path();
+  const other = await (await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' })).newPage();
+  other.setDefaultTimeout(8000); other.on('pageerror', (e) => errors.push(e.message));
+  await other.goto(`${url}#/sicherung`);
+  await other.getByLabel('Sicherungsdatei').setInputFiles(path);
+  await other.getByText('21 Ritte neu').waitFor(); if (out) await other.screenshot({ path: `${out}/${name}-15-einspielen.png` });
+  await other.getByRole('button', { name: '21 Ritte einspielen' }).click();
+  await other.getByText('21 Ritte eingespielt').waitFor({ timeout: 60000 });
+  await other.getByRole('link', { name: 'Pferde' }).click();
+  if (!list) await other.locator('a.card', { hasText: 'Luna' }).click();
+  await other.getByText('21 Ritte').first().waitFor();
+  await other.getByLabel('Ritte nach Sportart').selectOption('3');
+  await other.locator('a.ride-row', { hasText: 'Zum Ende kürzere Galoppsprünge' }).click(); await other.getByRole('img', { name: /^Spur über/ }).waitFor();
+  // Noch einmal dieselbe Datei: nichts doppelt
+  await other.getByRole('link', { name: 'Sicherung' }).click();
+  await other.getByLabel('Sicherungsdatei').setInputFiles(path);
+  await other.getByText('Kein neuer Ritt, 21 schon hier').waitFor();
   console.log(name, heights.join(', '));
   assert.deepEqual(long, [], `${name}: zu lange Seiten`);
   assert.deepEqual(errors, []);

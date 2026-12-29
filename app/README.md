@@ -18,15 +18,19 @@ Protokoll wie die Firmware und liefert 22 künstliche Ritte aus Dressur, Springe
 - `src/sensor`: Bluetooth, Protokoll, Übertragung. Jede Seite wird geprüft, ein Abbruch
   setzt an derselben Stelle fort. Der Sensor darf einen Ritt erst überschreiben, wenn
   er vom Handy zurückgelesen und heil ist.
-- `src/data`: Pferde, Ritte, Dateien.
+- `src/data`: Pferde, Ritte, Dateien. `backup.ts` schreibt und liest die Sicherung: eine Datei,
+  Aufbau in [docs/FORMAT.md](../docs/FORMAT.md). Einspielen fügt nur hinzu und überschreibt nichts.
 - `src/analysis`: Auswertung im Hintergrund, Vergleich mit dem Üblichen, Sätze.
+- Live rechnet mit `auswertung/src/live.ts`, denselben Rechenwegen wie der fertige Ritt.
 - `src/ui`: Seiten. `src/demo`: Beispielsensor.
 
 ## Noch offen
 
 - **Bluetooth ist mit echtem Sensor ungetestet**, ebenso die App auf jedem echten Gerät.
   Die Android-Fassung lässt sich bauen, für iPhone und iPad ist auch das ungeprüft.
-- Übertragung nur bei geöffneter App; Sicherung und Umzug auf ein anderes Gerät fehlen.
-- Boden eintragen im Gelände, Ereignisse in der Entwicklung (Hufschmied, Sattel), Livebild, dunkles Aussehen.
+- Übertragung nur bei geöffneter App. Das Teilen-Fenster der Sicherung und eine Sicherung über
+  Hunderte MB sind nur im Browser geprüft, nicht auf einem Handy.
+- Das Livebild kennt kein Tempo: Der Sensor schickt darin nur Bewegung, kein GPS.
+- Boden eintragen im Gelände, Ereignisse in der Entwicklung (Hufschmied, Sattel), dunkles Aussehen.
 - Schwellen für „als üblich“ sind Annahmen (`MARGIN` in `insight.ts`).
 - App-Symbol ist noch das von Capacitor.

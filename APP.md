@@ -2,7 +2,7 @@
 
 Entwurf der Bildschirme (bedienbar): <https://claude.ai/artifact/R7k7eRKTg2eN91vonjGSNb>
 Stand: 2026-12-29. Das Gerüst steht ([app/](app)): Pferde, Übertragung vom
-Sensor, Rittliste, Entwicklung je Pferd, Dressur-, Spring- und Geländeseite. Es fehlen Live und Sicherung. Die Auswertung
+Sensor, Rittliste, Entwicklung je Pferd, Dressur-, Spring- und Geländeseite. Dazu Livebild und Sicherung in eine Datei. Die Auswertung
 ([auswertung/](auswertung)) kann Gangart, Hand, Takt, Bewegung, Sprünge, Links-/Rechtsgalopp, Strecke, Tempo und Steigung, geprüft nur an künstlichen Ritten.
 
 ## 1. Worum es geht
@@ -122,7 +122,7 @@ Stufe 2 die Volltexte lesen.
 | **Ritt: Springen** | der Parcours als Reihe von Bögen mit den Galoppsprüngen dazwischen; je Sprung Flug über den anderen, Anritt, Landestoß; alle zusammen gegen das Übliche |
 | **Ritt: Gelände** | Spur nach Tempo, Tempo über Höhenprofil, Zieltempo wählbar; Galopp nach Steigung, früh gegen spät; Zeit je Sprung. Ohne Kartenbild, weil dafür der Ort des Stalls ins Netz müsste. Boden eintragen fehlt noch |
 | **Entwicklung** (auf der Pferdeseite) | ein Wert über zwölf Ritte mit üblichem Bereich; später mit Ereignissen wie Hufschmied und Sattel |
-| **Live** | aus der Ferne lesbar, Farbe = Gangart; Dressur zeigt die Zeit je Hand |
+| **Live** | aus der Ferne lesbar, Farbe = Gangart; Dressur zeigt die Zeit je Hand, Springen die Sprünge, Gelände die Zeit je Gangart; Tempo fehlt, weil das Livebild kein GPS enthält |
 | **Vergleich (Tablet)** | zwei Sprünge oder Ritte übereinander, Video daneben |
 | **Sensor** | koppeln am Kabel, Akku, Speicher, Messstelle |
 

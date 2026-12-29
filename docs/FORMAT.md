@@ -129,3 +129,17 @@ Seite, sonst 0) und liest weiter; der Ritt gilt damit als vollständig übertrag
 
 Livebild: erste Probennummer u32, Schrittweite u8, Anzahl u8, dann bis zu sechs
 Mittelwerte wie Art 2. 60 Hz. Es darf Pakete verlieren, die Aufnahme nicht.
+
+## Sicherung der App
+
+Eine Datei `Bascule-<Datum>-<Uhrzeit>.bascule`, nicht verschlüsselt:
+
+1. `BASCULE1`
+2. Dateien hintereinander: je Ritt die Seiten wie oben, danach die Auswertung (JSON)
+3. Verzeichnis (JSON, UTF-8): `format` 1, `made`, `horses`, `rides`, `entries` mit `ride`,
+   `kind` (`raw` oder `analysis`), `at`, `size`, `crc`
+4. Länge des Verzeichnisses u32, CRC-32 des Verzeichnisses u32, `BASCEND1`
+
+Das Verzeichnis steht am Ende, damit die Datei am Stück geschrieben werden kann und eine
+abgeschnittene sofort auffällt. Beim Einspielen prüft die App zusätzlich jede Seite. Ein
+Ritt, der schon da ist, bleibt unverändert; gelöschte Ritte stehen nur als Merker darin.

@@ -15,6 +15,7 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/ios": "^9.2.1",
+    "@capacitor/share": "^9.0.3",
     "@fontsource-variable/archivo": "^6.0.1",
     "bascule-auswertung": "file:../auswertung",
     "react": "^19.3.1",

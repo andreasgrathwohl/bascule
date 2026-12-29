@@ -5,6 +5,7 @@ import { SPORT } from './HorsesPage.tsx';
 import { clock, day, NameSheet, Segments, time } from './parts.tsx';
 
 const LAST_HORSE = 'bascule.pferd', LAST_SPORT = 'bascule.sportart';
+export const lastSport = () => (Number(localStorage.getItem(LAST_SPORT)) || 1) as Sport, setLastSport = (v: Sport) => localStorage.setItem(LAST_SPORT, String(v));
 
 const FAULTS: [number, string][] = [
   [FAULT.motion, 'Der Bewegungsfühler antwortet nicht. Der Sensor kann gerade nicht aufnehmen und versucht es stündlich erneut.'],
@@ -15,7 +16,7 @@ export function SensorPage({ s }: { s: State }) {
   const { sensor } = s, { status, progress, fresh } = sensor;
   const [chosen, setChosen] = useState<Record<number, string>>({});
   const [adding, setAdding] = useState<number | null>(null);
-  const [sport, setSport] = useState<Sport>(() => (Number(localStorage.getItem(LAST_SPORT)) || 1) as Sport);
+  const [sport, setSport] = useState<Sport>(lastSport);
   const [working, setWorking] = useState(false);
   const last = localStorage.getItem(LAST_HORSE), usual = s.horses.find((h) => h.id === last)?.id ?? (s.horses.length === 1 ? s.horses[0].id : '');
   const horseOf = (ride: number) => chosen[ride] ?? usual;
@@ -56,10 +57,10 @@ export function SensorPage({ s }: { s: State }) {
       </section>
 
       {!moving && <section className="section stack"><h2>Aufnahme</h2>
-        {status.recording ? <><p>Läuft seit {clock(status.seconds)} min.</p><button type="button" className="button danger" disabled={working} onClick={() => void run(() => command('stop'))}>Aufnahme beenden</button></>
+        {status.recording ? <><p>Läuft seit {clock(status.seconds)} min.</p><a className="button" href="#/live">Livebild ansehen</a><button type="button" className="button danger" disabled={working} onClick={() => void run(() => command('stop'))}>Aufnahme beenden</button></>
           : <><p className="muted">Startet nach etwa 14 Sekunden Bewegung von selbst. Hier stellst du die Sportart ein oder beginnst sofort. Am USB-Kabel nimmt der Sensor nicht auf.</p>
-            <Segments label="Sportart" options={[[1, 'Dressur'], [2, 'Springen'], [3, 'Gelände']]} value={sport} onPick={(v) => { setSport(v); localStorage.setItem(LAST_SPORT, String(v)); }} />
-            <button type="button" className="button plain" disabled={working} onClick={() => void run(() => command('start', sport))}>Aufnahme starten</button></>}
+            <Segments label="Sportart" options={[[1, 'Dressur'], [2, 'Springen'], [3, 'Gelände']]} value={sport} onPick={(v) => { setSport(v); setLastSport(v); }} />
+            <button type="button" className="button plain" disabled={working} onClick={() => void run(() => command('start', sport))}>Aufnahme starten</button><a className="button plain" href="#/live">Livebild ansehen</a></>}
       </section>}
       {!moving && <div className="section row mid"><span className="small muted">Firmware {status.firmware}</span><button type="button" className="link" onClick={() => void disconnect()}>Trennen</button></div>}
       </div>

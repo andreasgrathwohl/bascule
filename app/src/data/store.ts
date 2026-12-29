@@ -1,3 +1,4 @@
+import { LiveRide, type LiveView } from 'bascule-auswertung/live';
 import { ANALYSIS_VERSION, LEVEL_S, type Analysis } from 'bascule-auswertung';
 import { useSyncExternalStore } from 'react';
 import { analyseFile, makeExamples } from '../analysis/client.ts';
@@ -8,7 +9,9 @@ import { DemoDevice } from '../demo/device.ts';
 import { connectBluetooth } from '../sensor/bluetooth.ts';
 import { FLAG, Sensor, type Sport, type Status, type StoredRide } from '../sensor/protocol.ts';
 import { transferRide } from '../sensor/transfer.ts';
+import { analysisName, matchHorses, plan, rawName, readBackup, restoreRide, saveable, writeBackup, type Backup, type Plan } from './backup.ts';
 import { openFiles, type Files } from './files.ts';
+import { clearShared, shareTarget } from './share.ts';
 import type { Horse, Library, Ride } from './types.ts';
 
 export interface SensorView {
@@ -21,10 +24,13 @@ export interface SensorView {
   progress: { ride: number; index: number; count: number; share: number } | null;
   error: string | null;
 }
-export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; busy: string | null; sensor: SensorView }
+export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; busy: string | null; sensor: SensorView; live: LiveState | null; backup: BackupState }
+export interface LiveState { since: number; view: LiveView; /** Verbindung weg, die Aufnahme im Sensor läuft weiter */ lost: boolean; example: boolean }
+export interface BackupState { phase: 'idle' | 'save' | 'restore'; share: number; note: string | null; error: string | null }
+const IDLE: BackupState = { phase: 'idle', share: 0, note: null, error: null };
 
 const OFF: SensorView = { phase: 'off', name: '', example: false, status: null, fresh: [], progress: null, error: null };
-let state: State = { loaded: false, error: null, horses: [], rides: [], busy: null, sensor: OFF };
+let state: State = { loaded: false, error: null, horses: [], rides: [], busy: null, sensor: OFF, live: null, backup: IDLE };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((f) => f()); };
 const setSensor = (patch: Partial<SensorView>) => set({ sensor: { ...state.sensor, ...patch } });
@@ -33,7 +39,6 @@ export const snapshot = () => state;
 export const useStore = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => state);
 
 const LIBRARY = 'bibliothek.json';
-const rawName = (id: string) => `${id}.bsc`, analysisName = (id: string) => `${id}.auswertung.json`;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 let files: Files, sensor: Sensor | null = null, stop = false;
 
@@ -54,6 +59,7 @@ export async function load() {
     const text = await files.readText(LIBRARY);
     if (text) { const lib = JSON.parse(text) as Library; set({ horses: lib.horses, rides: lib.rides }); }
     set({ loaded: true });
+    void clearShared();
     void analysePending();
   } catch (e) { set({ error: `Die Ritte lassen sich nicht laden: ${message(e)}` }); }
 }
@@ -138,7 +144,7 @@ export async function connect(mode: 'known' | 'choose' | 'example') {
   try {
     const link = example ? (demo ??= new DemoDevice(await makeExamples(), 220)).connect() : await connectBluetooth(mode === 'choose');
     const s = sensor = new Sensor(link);
-    s.onClosed = () => { if (sensor === s) { sensor = null; set({ sensor: { ...OFF, error: state.sensor.phase === 'transfer' ? state.sensor.error : null } }); } };
+    s.onClosed = () => { if (state.live) { clearInterval(ticking); set({ live: { ...state.live, lost: true } }); } if (sensor === s) { sensor = null; set({ sensor: { ...OFF, error: state.sensor.phase === 'transfer' ? state.sensor.error : null } }); } };
     await s.status();
     await s.setTime();
     await refresh();
@@ -150,7 +156,7 @@ export async function connect(mode: 'known' | 'choose' | 'example') {
     set({ sensor: { ...OFF, error: message(e) } });
   }
 }
-export async function disconnect() { const s = sensor; sensor = null; set({ sensor: OFF }); await s?.close().catch(() => {}); }
+export async function disconnect() { endLive(); const s = sensor; sensor = null; set({ sensor: OFF }); await s?.close().catch(() => {}); }
 
 export async function command(what: 'start' | 'stop', sport?: Sport) {
   if (!sensor) return;
@@ -167,6 +173,7 @@ export async function command(what: 'start' | 'stop', sport?: Sport) {
 export async function transferAll(horses: Record<number, string | null>) {
   const s = sensor, view = state.sensor;
   if (!s || !view.status || view.phase !== 'on') return;
+  await stopLive();
   const device = view.status.deviceId, todo = [...view.fresh].reverse();
   stop = false;
   setSensor({ phase: 'transfer', error: null });
@@ -198,3 +205,91 @@ export async function transferAll(horses: Record<number, string | null>) {
 }
 export async function pauseTransfer() { stop = true; await sensor?.cancel().catch(() => {}); }
 export const isRecovered = (r: StoredRide) => (r.flags & FLAG.recovered) > 0;
+
+// ---------- Live ----------
+
+let counting: LiveRide | null = null, ticking: ReturnType<typeof setInterval> | undefined, watching = false, ticks = 0;
+const showLive = () => { if (counting && state.live) set({ live: { ...state.live, view: counting.view() } }); };
+
+/** Zählt weiter, wenn schon gezählt wurde; fresh fängt von vorn an. */
+export async function startLive(fresh = false) {
+  watching = true;
+  const s = sensor;
+  if (!s || state.sensor.phase !== 'on') return;
+  if (fresh || !counting) { counting = new LiveRide(); set({ live: null }); }
+  const ride = counting;
+  s.onLive = (first, step, values) => { if (counting === ride) ride.add(first, step, values); };
+  set({ live: { since: state.live?.since ?? Date.now(), view: ride.view(), lost: false, example: state.sensor.example } });
+  clearInterval(ticking);
+  ticking = setInterval(() => {
+    showLive();
+    if (++ticks % 4 === 0) void s.status().then((status) => { if (sensor === s) setSensor({ status }); }, () => {});
+  }, 1000);
+  try { await s.setLive(true); } catch (e) { if (!s.closed) setSensor({ error: message(e) }); }
+}
+/** Seite verlassen: Läuft die Aufnahme, zählt es im Hintergrund weiter, sonst darf der Sensor schlafen. */
+export function leaveLive() { watching = false; if (!state.sensor.status?.recording || !sensor) void stopLive(); }
+async function stopLive() { if (!counting) return; endLive(); await sensor?.setLive(false).catch(() => {}); }
+function endLive() { clearInterval(ticking); counting = null; if (state.live) set({ live: null }); }
+
+/** Nach einem Funkloch von selbst zurück, solange jemand zusieht. */
+export async function rejoin() {
+  const phase = () => state.sensor.phase;
+  if (!state.live?.lost || !watching || phase() !== 'off') return;
+  await connect(state.live.example ? 'example' : 'known');
+  if (phase() !== 'on') return;
+  if (watching) await startLive(); else await stopLive();
+}
+
+// ---------- Sicherung ----------
+
+const SAVED = 'bascule.gesichert';
+export interface LastSaved { at: number; ids: string[] }
+export const lastSaved = (): LastSaved | null => { try { return JSON.parse(localStorage.getItem(SAVED) ?? 'null') as LastSaved | null; } catch { return null; } };
+/** Echte Ritte, die in keiner Sicherung stehen */
+export const unsaved = (rides: Ride[]) => { const known = new Set(lastSaved()?.ids); return rides.filter((r) => !r.removed && !r.example && r.state !== 'loading' && !known.has(r.id)).length; };
+const setBackup = (patch: Partial<BackupState>) => set({ backup: { ...state.backup, ...patch } });
+
+export async function saveBackup() {
+  if (state.backup.phase !== 'idle' || state.sensor.phase === 'transfer') return;
+  set({ backup: { ...IDLE, phase: 'save' } });
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
+  try {
+    const now = new Date(), p = (n: number) => String(n).padStart(2, '0'), rides = state.rides, target = await shareTarget(`Bascule-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.bascule`);
+    await writeBackup({ horses: state.horses, rides }, files, target.write, (share) => setBackup({ share }), now.getTime());
+    if (await target.finish()) {
+      localStorage.setItem(SAVED, JSON.stringify({ at: now.getTime(), ids: saveable(rides).filter((r) => !r.removed).map((r) => r.id) } satisfies LastSaved));
+      set({ backup: { ...IDLE, note: 'Sicherung erstellt. Sieh nach, ob die Datei dort liegt, wo du sie haben willst.' } });
+    } else set({ backup: { ...IDLE, note: 'Abgebrochen, es wurde nichts gesichert.' } });
+  } catch (e) { console.error(e); set({ backup: { ...IDLE, error: `Die Sicherung hat nicht geklappt: ${message(e)}` } }); }
+  await lock?.release().catch(() => {});
+}
+
+export async function openBackup(file: Blob): Promise<{ backup: Backup; plan: Plan } | null> {
+  set({ backup: IDLE });
+  try { const backup = await readBackup(file); return { backup, plan: plan(backup, state.rides) }; } catch (e) { setBackup({ error: message(e) }); return null; }
+}
+
+/** Fügt hinzu, überschreibt nichts. Nach jedem Ritt ist gespeichert: Ein Abbruch verliert nur den Rest. */
+export async function restoreBackup(b: Backup, withDeleted: boolean) {
+  if (state.backup.phase !== 'idle' || state.sensor.phase === 'transfer') return;
+  set({ backup: { ...IDLE, phase: 'restore' } });
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null), p = plan(b, state.rides), todo = [...p.add, ...(withDeleted ? p.deleted : [])].sort((x, y) => x.start - y.start);
+  let good = 0, bad = 0;
+  try {
+    const { horses, to } = matchHorses(b, state.horses);
+    set({ horses });
+    for (const [i, r] of todo.entries()) {
+      const done = await restoreRide(b, r, files);
+      if (done) { good++; set({ rides: [...state.rides.filter((x) => x.id !== r.id), { ...done, horse: r.horse ? to.get(r.horse) ?? null : null }] }); await save(); } else bad++;
+      setBackup({ share: (i + 1) / todo.length });
+    }
+    // Merker für Gelöschtes: Sonst böte der Sensor den Ritt auf dem neuen Gerät wieder an.
+    const have = new Set(state.rides.map((r) => r.id));
+    set({ rides: [...state.rides, ...b.rides.filter((r) => r.removed && !have.has(r.id)).map((r): Ride => ({ ...r, state: 'failed' }))] });
+    await save();
+    set({ backup: { ...IDLE, note: `${good === 1 ? '1 Ritt' : `${good} Ritte`} eingespielt.`, error: bad ? `${bad === 1 ? 'Ein Ritt war' : `${bad} Ritte waren`} in der Sicherung beschädigt und fehlen.` : null } });
+  } catch (e) { console.error(e); set({ backup: { ...IDLE, error: `Nach ${good} von ${todo.length} Ritten abgebrochen: ${message(e)} Was schon da ist, bleibt.` } }); }
+  await lock?.release().catch(() => {});
+  void analysePending();
+}

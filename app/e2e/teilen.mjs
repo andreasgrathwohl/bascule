@@ -54,6 +54,11 @@ async function walk(name, viewport) {
   if (!list) await page.locator('a.card', { hasText: 'Luna' }).click();
   await page.locator('a.ride-row').nth(5).waitFor(); await page.waitForFunction(() => !/uswertung …|Wartet auf|Wird ausgewertet/.test(document.body.innerText), null, { timeout: 40000 });
   const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Tabelle teilen' }).click()]); assert.equal(readFileSync(await csv.path(), 'utf8').trim().split('\r\n').length, 7);
+  // Ereignis: Linie im Diagramm, danach wieder entfernt
+  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10), chart = () => page.locator('.trend svg text', { hasText: 'Hufschmied' });
+  await page.getByRole('button', { name: 'Ereignis eintragen' }).click(); await page.locator('dialog select').selectOption({ label: 'Hufschmied' }); await page.locator('dialog input[type=date]').fill(ago(4)); await shot('19a-ereignis'); assert.deepEqual(await tiny(), []); assert.deepEqual(await pale(), []);
+  await page.getByRole('button', { name: 'Eintragen', exact: true }).click(); await chart().first().waitFor(); await shot('19b-linie'); await fits('Entwicklung');
+  await page.getByRole('button', { name: 'Ereignis eintragen' }).click(); await page.getByRole('button', { name: /^Hufschmied.*entfernen/ }).click(); await chart().first().waitFor({ state: 'detached' }); await page.keyboard.press('Escape'); await page.locator('dialog').waitFor({ state: 'detached' });
   await page.locator('a.ride-row').filter({ hasText: /3 × Galopp/ }).click(); await page.locator('.tabs').waitFor(); await page.waitForTimeout(300); await shot('13b-knoepfe'); await fits('Ritt');
   // Teilen: Bild, Tabelle, Spur und der ganze Ritt als Datei
   await page.getByRole('button', { name: 'Teilen', exact: true }).click(); await page.getByAltText(/^Vorschau/).waitFor(); await shot('13c-teilen'); assert.deepEqual(await tiny(), [], `${name}: zu kleine Tippflächen beim Teilen`); assert.deepEqual(await pale(), []);

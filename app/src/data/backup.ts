@@ -6,7 +6,7 @@ import { crc32 } from 'bascule-auswertung/recording';
 import { goodPages } from '../sensor/transfer.ts';
 import type { Files } from './files.ts';
 import { inMinutes, LIMITS, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
-import type { Going, Ground, Horse, Library, Metrics, Ride } from './types.ts';
+import type { EventKind, Going, Ground, Horse, HorseEvent, Library, Metrics, Ride } from './types.ts';
 
 const START = 'BASCULE1', END = 'BASCEND1', FOOT = 16, PIECE = 1 << 20;
 export const rawName = (id: string) => `${id}.bsc`, analysisName = (id: string) => `${id}.auswertung.json`;
@@ -48,16 +48,21 @@ const isId = (x: unknown): x is string => typeof x === 'string' && /^[A-Za-z0-9-
 const isCount = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 0;
 const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
 
+const KINDS: EventKind[] = ['farrier', 'saddle', 'vet', 'break', 'other'];
+function cleanEvent(e: Partial<HorseEvent>): HorseEvent[] {
+  if (!isId(e?.id) || !num(e.day) || !KINDS.includes(e.kind!)) return [];
+  return [{ id: e.id, kind: e.kind!, day: e.day!, ...(typeof e.note === 'string' && e.note.trim() ? { note: e.note.trim().slice(0, 60) } : {}) }];
+}
 function cleanHorse(h: Partial<Horse>): Horse[] {
   if (!isId(h?.id) || typeof h.name !== 'string' || !h.name.trim()) return [];
   const l = h.leadReference;
-  return [{ id: h.id, name: h.name.trim().slice(0, 40), ...(l && num(l.re) && num(l.im) ? { leadReference: { re: l.re, im: l.im } } : {}) }];
+  return [{ id: h.id, name: h.name.trim().slice(0, 40), ...(l && num(l.re) && num(l.im) ? { leadReference: { re: l.re, im: l.im } } : {}), ...(Array.isArray(h.events) ? { events: h.events.flatMap(cleanEvent) } : {}) }];
 }
 function cleanRide(r: Partial<Ride>): Ride[] {
   if (!isId(r?.id) || !isCount(r.number) || !isCount(r.pages) || !num(r.start) || !num(r.seconds) || ![0, 1, 2, 3].includes(r.sport as number)) return [];
   const pattern = Array.isArray(r.pattern) && r.pattern.every((p) => Array.isArray(p) && [0, 1, 2, 3].includes(p[0]) && num(p[1])) ? r.pattern.map((p): [number, number] => [p[0], p[1]]) : undefined;
   const metrics: Metrics | undefined = r.metrics && typeof r.metrics === 'object' ? Object.fromEntries(Object.entries(r.metrics).filter(([, v]) => num(v))) : undefined;
-  return [{ id: r.id, number: r.number, pages: r.pages, start: r.start!, seconds: r.seconds!, sport: r.sport!, horse: isId(r.horse) ? r.horse : null, state: r.state === 'ready' && metrics ? 'ready' : 'raw', ...(r.example ? { example: true } : {}), ...(r.removed ? { removed: true } : {}), ...(isCount(r.version) ? { version: r.version } : {}), ...(metrics ? { metrics } : {}), ...(pattern ? { pattern } : {}), ...(typeof r.headline === 'string' ? { headline: r.headline.slice(0, 200) } : {}), ...cleanGround(r.ground) }];
+  return [{ id: r.id, number: r.number, pages: r.pages, start: r.start!, seconds: r.seconds!, sport: r.sport!, horse: isId(r.horse) ? r.horse : null, state: r.state === 'ready' && metrics ? 'ready' : 'raw', ...(r.example ? { example: true } : {}), ...(r.source === 'saddle' || r.source === 'rider' ? { source: r.source } : {}), ...(r.removed ? { removed: true } : {}), ...(isCount(r.version) ? { version: r.version } : {}), ...(metrics ? { metrics } : {}), ...(pattern ? { pattern } : {}), ...(typeof r.headline === 'string' ? { headline: r.headline.slice(0, 200) } : {}), ...cleanGround(r.ground) }];
 }
 const GOING = ['firm', 'good', 'soft'];
 function cleanGround(g?: Ground): { ground?: Ground } {
@@ -111,7 +116,11 @@ export function matchHorses(b: Backup, own: Horse[]): { horses: Horse[]; to: Map
   const horses = [...own], to = new Map<string, string>(), key = (n: string) => n.trim().toLocaleLowerCase('de');
   for (const h of b.horses) {
     let found = horses.find((x) => x.id === h.id) ?? horses.find((x) => key(x.name) === key(h.name));
-    if (!found) { found = h; horses.push(h); } else if (!found.leadReference && h.leadReference) horses[horses.indexOf(found)] = { ...found, leadReference: h.leadReference };
+    if (!found) { found = h; horses.push(h); }
+    else {
+      const have = new Set(found.events?.map((e) => e.id)), more = (h.events ?? []).filter((e) => !have.has(e.id)), lead = found.leadReference ?? h.leadReference;
+      if (more.length || lead !== found.leadReference) { const next = { ...found, ...(lead ? { leadReference: lead } : {}), ...(more.length ? { events: [...(found.events ?? []), ...more].sort((a, b) => a.day - b.day) } : {}) }; horses[horses.indexOf(found)] = next; found = next; }
+    }
     to.set(h.id, found.id);
   }
   return { horses, to };

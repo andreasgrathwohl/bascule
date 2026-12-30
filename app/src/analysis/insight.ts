@@ -20,7 +20,7 @@ export const METRICS: MetricInfo[] = [
   { key: 'cadence', label: 'Frequenz', unit: '/min', digits: 0, scale: 1, higher: 'schneller', lower: 'langsamer', above: 'im Takt schneller', below: 'im Takt langsamer', certainty: 'gemessen',
     what: 'Wie viele Tritte, Schritte oder Galoppsprünge das Pferd in einer Minute macht.', affects: 'Eile, Müdigkeit, Versammlung, Verstärkung und der Boden.',
     ifHigher: 'Kann Eile sein oder mehr Fleiß. Hat es sich hastig angefühlt?', ifLower: 'Kann Ruhe oder Versammlung sein, aber auch Müdigkeit.' },
-  { key: 'steady', label: 'Gleichmäßig', unit: '%', digits: 0, scale: 100, higher: 'gleichmäßiger', lower: 'unregelmäßiger', above: 'gleichmäßiger', below: 'unregelmäßiger', certainty: 'gemessen',
+  { key: 'steady', label: 'Taktreinheit', unit: '%', digits: 0, scale: 100, higher: 'gleichmäßiger', lower: 'unregelmäßiger', above: 'gleichmäßiger', below: 'unregelmäßiger', certainty: 'gemessen',
     what: 'Anteil der Tritte, die höchstens 6 % vom eigenen Takt der Nachbartritte abweichen. Übergänge und Sprünge zählen nicht mit.', affects: 'Stolpern, Scheuen, enge Wendungen, Anlehnung und Boden.',
     ifHigher: 'Das Pferd hielt seinen Takt länger als sonst.', ifLower: 'Kann am Boden liegen, an Ablenkung oder Stolpern. Wo es war, zeigt der Takt.' },
   { key: 'rise', label: 'Vertikale Bewegung', unit: 'cm', digits: 1, scale: 100, higher: 'höher', lower: 'flacher', above: 'höher', below: 'flacher', certainty: 'geschätzt',
@@ -74,7 +74,7 @@ export function comparable(ride: Ride, all: Ride[]): Ride[] {
   return same.length >= COMPARE.least ? same : own;
 }
 const earlier = (ride: Ride, all: Ride[]): Ride[] =>
-  all.filter((r) => r.id !== ride.id && !r.removed && r.state === 'ready' && ride.horse !== null && r.horse === ride.horse && r.sport === ride.sport && r.version === ride.version && r.start > 0 && r.start < ride.start)
+  all.filter((r) => r.id !== ride.id && !r.removed && r.state === 'ready' && ride.horse !== null && r.horse === ride.horse && r.sport === ride.sport && r.source === ride.source && r.version === ride.version && r.start > 0 && r.start < ride.start)
     .sort((a, b) => b.start - a.start);
 
 /** Bereich der letzten zwölf Ritte. Ab zehn Ritten fällt oben und unten einer weg. */

@@ -1,8 +1,12 @@
-import type { LeadReference } from 'bascule-auswertung';
+import type { LeadReference, Place } from 'bascule-auswertung';
 import type { Plan, Training } from '../training/plan.ts';
 import type { Sport } from '../sensor/protocol.ts';
 
-export interface Horse { id: string; name: string; leadReference?: LeadReference }
+export interface Horse { id: string; name: string; leadReference?: LeadReference; events?: HorseEvent[] }
+
+export type EventKind = 'farrier' | 'saddle' | 'vet' | 'break' | 'other';
+/** Was die Werte verändern kann. day: Mittag des Tages, Millisekunden seit 1970 */
+export interface HorseEvent { id: string; kind: EventKind; day: number; note?: string }
 
 /** Kennzahlen eines Ritts, klein genug für den Vergleich über viele Ritte */
 export type Metrics = Record<string, number>;
@@ -25,6 +29,8 @@ export interface Ride {
   /** loading: noch nicht ganz da · raw: ganz da, nicht ausgewertet · ready · failed */
   state: 'loading' | 'raw' | 'ready' | 'failed';
   example?: boolean;
+  /** Vom iPhone statt vom Sensor aufgenommen, und wo es steckte. Verglichen wird nur Gleiches mit Gleichem. */
+  source?: Place;
   version?: number;
   metrics?: Metrics;
   headline?: string;

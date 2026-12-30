@@ -50,16 +50,31 @@ steht dort, wo man sie verlassen hat. Android nutzt seine eigene Zurück-Geste.
   deutlicher abweicht als die Messung schwankt; was besser ist, sagt die App nicht.
 - Geprüft mit `node e2e/teilen.mjs`, neben `node e2e/weg.mjs`.
 
+## Aufnehmen mit dem iPhone
+
+Solange kein Sensor da ist, misst das iPhone selbst (`src/sensor/phone.ts`, `ios/App/App/PhonePlugin.swift`). Es
+schreibt dasselbe Format wie der Sensor, daher läuft die ganze Auswertung unverändert.
+
+- **Am Reiter:** Gangart, Hand, Takt, Tempo, Strecke. **Am Sattel:** dazu Sprünge und vertikale Bewegung, gröber.
+- Mit erlaubtem Standort läuft es bei gesperrtem Bildschirm weiter. Bricht die App ab, holt sie den Ritt beim
+  nächsten Öffnen aus der Datei.
+- iPhone-Ritte werden nie mit Sensor-Ritten verglichen.
+- Geprüft mit `node e2e/handy.mjs` und auf dem Mac mit `ios/handy-pruefen.swift`.
+
+## Symbol
+
+`node symbol/bauen.mjs` zeichnet App-Symbol und Startbild für alle Geräte neu.
+
 ## Noch offen
 
 - **Bluetooth ist mit echtem Sensor ungetestet**, ebenso die App auf jedem echten Gerät.
-  Die Android-Fassung lässt sich bauen, für iPhone und iPad ist auch das ungeprüft.
+  Android- und iPhone-Fassung lassen sich bauen.
 - Übertragung nur bei geöffneter App. Das Teilen-Fenster der Sicherung und eine Sicherung über
   Hunderte MB sind nur im Browser geprüft, nicht auf einem Handy.
 - Stimme, Vibration und Mitteilungen im Training sind auf keinem echten Handy geprüft. Tempo live
   braucht die Firmware ab dem Stand mit Tempo in „Zustand“.
 - Die Uhr-App baut in Xcode, ist aber noch auf keiner Uhr gelaufen. Wischgesten und das Teilen-Fenster sind
   nur im Browser geprüft.
-- Ereignisse in der Entwicklung (Hufschmied, Sattel).
 - Schwellen für „als üblich“ sind Annahmen (`MARGIN` in `insight.ts`).
-- App-Symbol ist noch das von Capacitor.
+- **Aufnahme mit dem iPhone:** Datei und Auswertung sind geprüft, aber nur mit künstlichen Ritten. Die Grenze zwischen
+  Leichttraben und Galopp am Reiter (`risingMaxHz` in `auswertung/src/gait.ts`) ist eine Annahme. Android fehlt noch.

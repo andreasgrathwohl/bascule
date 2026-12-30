@@ -23,7 +23,7 @@ export function buzz(kind: Cue['kind']) {
 /** Meldet, ob gesprochen wurde: Ohne deutsche Stimme soll der Mensch das vor dem Ritt erfahren. */
 export async function speak(text: string): Promise<boolean> {
   try {
-    if (native()) { await TextToSpeech.stop().catch(() => {}); await TextToSpeech.speak({ text, lang: 'de-DE', rate: 1, category: 'playback' }); return true; }
+    if (native()) { if (!(await TextToSpeech.isLanguageSupported({ lang: 'de-DE' }).catch(() => ({ supported: true }))).supported) return false; await TextToSpeech.stop().catch(() => {}); await TextToSpeech.speak({ text, lang: 'de-DE', rate: 1, category: 'playback' }); return true; }
     if (!('speechSynthesis' in window)) return false;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -43,11 +43,17 @@ export function give(cues: Cue[]) {
 
 // Bei gesperrtem Bildschirm hält das Betriebssystem die App an. Die Wechsel kommen dann als
 // Mitteilungen mit Ton; eine Apple Watch zeigt sie von selbst am Handgelenk.
-const FIRST = 7000, MOST = 40;
-export async function askNotifications() { if (native()) await LocalNotifications.requestPermissions().catch(() => {}); }
+const FIRST = 7000, MOST = 40, CHANNEL = 'training', android = () => Capacitor.getPlatform() === 'android';
+export async function askNotifications() {
+  if (!native()) return;
+  await LocalNotifications.requestPermissions().catch(() => {});
+  if (android()) await LocalNotifications.createChannel({ id: CHANNEL, name: 'Wechsel im Training', importance: 5, vibration: true }).catch(() => {});
+}
 export async function planNotifications(list: { at: number; text: string }[]) {
   if (!native()) return;
   await LocalNotifications.cancel({ notifications: Array.from({ length: MOST }, (_, i) => ({ id: FIRST + i })) }).catch(() => {});
   const soon = list.filter((x) => x.at > Date.now() + 1000).slice(0, MOST);
-  if (soon.length) await LocalNotifications.schedule({ notifications: soon.map((x, i) => ({ id: FIRST + i, title: 'Training', body: x.text, schedule: { at: new Date(x.at), allowWhileIdle: true } })) }).catch(() => {});
+  if (soon.length) await LocalNotifications.schedule({ notifications: soon.map((x, i) => ({ id: FIRST + i, title: 'Training', body: x.text, schedule: { at: new Date(x.at), allowWhileIdle: true },
+    // Ohne diese Angabe bliebe die Mitteilung am iPhone stumm. Den Namen gibt es nicht, dann nimmt iOS den üblichen Ton.
+    ...(android() ? { channelId: CHANNEL } : { sound: 'default' }) })) }).catch(() => {});
 }

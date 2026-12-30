@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { addHorse, command, connect, disconnect, isRecovered, pauseTransfer, transferAll, type State } from '../data/store.ts';
 import { FAULT, type Sport } from '../sensor/protocol.ts';
+import { hasPhone } from '../sensor/phone.ts';
+import { PhoneSheet } from './PhoneSheet.tsx';
 import { SPORT } from './HorsesPage.tsx';
 import { clock, day, NameSheet, Segments, time } from './parts.tsx';
 
@@ -17,7 +19,7 @@ export function SensorPage({ s }: { s: State }) {
   const [chosen, setChosen] = useState<Record<number, string>>({});
   const [adding, setAdding] = useState<number | null>(null);
   const [sport, setSport] = useState<Sport>(lastSport);
-  const [working, setWorking] = useState(false);
+  const [working, setWorking] = useState(false), [phone, setPhone] = useState(false);
   const last = localStorage.getItem(LAST_HORSE), usual = s.horses.find((h) => h.id === last)?.id ?? (s.horses.length === 1 ? s.horses[0].id : '');
   const horseOf = (ride: number) => chosen[ride] ?? usual;
   const pick = (ride: number, horse: string) => { setChosen((c) => ({ ...c, [ride]: horse })); if (horse) localStorage.setItem(LAST_HORSE, horse); };
@@ -32,7 +34,8 @@ export function SensorPage({ s }: { s: State }) {
     <header className="section"><h1>Sensor</h1></header>
     {sensor.error && <p className="notice" role="alert">{sensor.error}</p>}
 
-    {(sensor.phase === 'off' || sensor.phase === 'connecting') && <div className="halves"><div className="section stack">
+    {s.phone && <div className="section stack narrow"><p>Gerade nimmt das iPhone selbst auf. Danach kannst du einen Sensor verbinden.</p><a className="button" href="#/live">Zur Aufnahme</a></div>}
+    {!s.phone && (sensor.phase === 'off' || sensor.phase === 'connecting') && <div className="halves"><div className="section stack">
       <p>Halte das Handy nah an den Sensor. Beim ersten Mal stecke ihn dafür ans USB-Kabel und verbinde innerhalb von zwei Minuten, danach geht es ohne.</p>
       <button type="button" className="button" disabled={sensor.phase === 'connecting'} onClick={() => void connect('known')}>{sensor.phase === 'connecting' ? 'Verbindet …' : 'Verbinden'}</button>
       {sensor.phase === 'off' && <>
@@ -40,7 +43,8 @@ export function SensorPage({ s }: { s: State }) {
       </>}
       </div>
       {sensor.phase === 'off' && <div className="section stack">
-        <p className="muted">Noch keinen Sensor? Der Beispielsensor enthält je sieben oder acht künstliche Ritte in Dressur, Springen und Gelände. Sie bleiben als Beispiel gekennzeichnet.</p>
+        {hasPhone() && <><h2>Noch keinen Sensor?</h2><p className="muted">Bis er da ist, nimmt das iPhone selbst auf.</p><button type="button" className="button plain" onClick={() => setPhone(true)}>Mit dem iPhone aufnehmen</button></>}
+        <p className="muted">{hasPhone() ? 'Oder nur ansehen: Der' : 'Noch keinen Sensor? Der'} Beispielsensor enthält je sieben oder acht künstliche Ritte in Dressur, Springen und Gelände. Sie bleiben als Beispiel gekennzeichnet.</p>
         <button type="button" className="button plain" onClick={() => void connect('example')}>Beispielsensor verbinden</button>
       </div>}
     </div>}
@@ -76,6 +80,7 @@ export function SensorPage({ s }: { s: State }) {
       </section>}
       </div>
     </>}
+    {phone && <PhoneSheet s={s} onClose={() => setPhone(false)} />}
     {adding !== null && <NameSheet title="Neues Pferd" action="Anlegen" onSave={(n) => { const h = addHorse(n).id; if (adding) pick(adding, h); else pickAll(h); }} onClose={() => setAdding(null)} />}
   </main>;
 }

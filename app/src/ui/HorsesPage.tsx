@@ -7,6 +7,8 @@ import { shareFile } from '../data/share.ts';
 import { fileName, stamp, useSending } from './ShareSheet.tsx';
 import { go, useList } from './route.ts';
 import { Trend } from './Trend.tsx';
+import { hasPhone } from '../sensor/phone.ts';
+import { PhoneSheet } from './PhoneSheet.tsx';
 
 export const SPORT = ['ohne Sportart', 'Dressur', 'Springen', 'Gelände'];
 const newest = (rides: Ride[]) => rides.filter((r) => !r.removed && r.state !== 'loading').sort((a, b) => b.start - a.start || b.number - a.number);
@@ -67,13 +69,16 @@ export const LOOSE = '-';
 export const latest = (s: State) => newest(s.rides).find((r) => s.horses.some((h) => h.id === r.horse))?.horse ?? s.horses[0]?.id;
 
 export function HorsesPage({ s }: { s: State }) {
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false), [phone, setPhone] = useState(false);
   const loose = newest(s.rides).filter((r) => !r.horse || !s.horses.some((h) => h.id === r.horse));
   return <main className="wide">
     <header className="section"><h1>Deine Pferde</h1></header>
     <div className="pad" style={{ margin: '18px 0 20px' }}>
-      <a className="dark row mid" href="#/sensor"><span><strong style={{ fontSize: 18 }}>{s.sensor.phase === 'transfer' ? 'Ritte werden übertragen' : s.sensor.fresh.length ? `${s.sensor.fresh.length} ${s.sensor.fresh.length === 1 ? 'neuer Ritt' : 'neue Ritte'} auf dem Sensor` : 'Ritte vom Sensor holen'}</strong><br /><span className="muted">{s.sensor.phase === 'off' ? 'Verbinden, übertragen, auswerten' : s.sensor.name || 'Verbindet …'}</span></span><span aria-hidden="true" style={{ fontSize: 24 }}>›</span></a>
+      {s.phone ? <a className="dark row mid" href="#/live"><span><strong style={{ fontSize: 18 }}>Aufnahme läuft</strong><br /><span className="muted">Mit dem iPhone, seit {time(s.phone.since)}</span></span><span aria-hidden="true" style={{ fontSize: 24 }}>›</span></a>
+      : <a className="dark row mid" href="#/sensor"><span><strong style={{ fontSize: 18 }}>{s.sensor.phase === 'transfer' ? 'Ritte werden übertragen' : s.sensor.fresh.length ? `${s.sensor.fresh.length} ${s.sensor.fresh.length === 1 ? 'neuer Ritt' : 'neue Ritte'} auf dem Sensor` : 'Ritte vom Sensor holen'}</strong><br /><span className="muted">{s.sensor.phase === 'off' ? 'Verbinden, übertragen, auswerten' : s.sensor.name || 'Verbindet …'}</span></span><span aria-hidden="true" style={{ fontSize: 24 }}>›</span></a>}
+      {!s.phone && s.sensor.phase === 'off' && hasPhone() && <button type="button" className="button plain" style={{ marginTop: 10 }} onClick={() => setPhone(true)}>Mit dem iPhone aufnehmen</button>}
     </div>
+    {phone && <PhoneSheet s={s} onClose={() => setPhone(false)} />}
     {loose.length > 0 && <section style={{ marginBottom: 24 }}><h2 className="pad" style={{ marginBottom: 10 }}>Noch ohne Pferd</h2><div className="stack list">{loose.map((r) => <RideCard key={r.id} r={r} s={s} title={`${day(r.start)} ${time(r.start)}`} />)}</div></section>}
     <div className="stack list">
       {s.horses.map((h) => {
@@ -103,7 +108,7 @@ export function HorsePage({ s, id }: { s: State; id: string }) {
     <header className="ride-head"><div className="top"><Back to="#/">Pferde</Back><span className="end acts">{rides.some((r) => r.state === 'ready') && <button type="button" className="link" disabled={busy || s.backup.phase !== 'idle' || s.sensor.phase === 'transfer'} onClick={() => void send(() => shareFile(`${fileName(horse.name, 'Ritte', stamp(Date.now()))}.csv`, horseTable(rides.filter((r) => r.state === 'ready'))))}>Tabelle teilen</button>}<button type="button" className="link" onClick={() => setRenaming(true)}>Umbenennen</button></span></div>
       {error && <p className="notice" role="alert">{error}</p>}
       <h1 className="pad">{horse.name}</h1><p className="muted pad">{rides.length === 1 ? '1 Ritt' : `${rides.length} Ritte`} {rides.some((r) => r.example) && <span className="tag">{rides.every((r) => r.example) ? 'Beispiele, keine echten Ritte' : 'Enthält Beispielritte'}</span>}</p></header>
-    <Trend rides={rides} />
+    <Trend horse={horse} rides={rides} />
     {rides.length > 0 && !list && <section className="paper rows" aria-label="Ritte"><RideList s={s} rides={rides} /></section>}
     {!rides.length && <div className="section" style={{ paddingTop: 0 }}><p style={{ marginBottom: 14 }}>Noch kein Ritt. Hol ihn vom Sensor und wähl dabei {horse.name} aus.</p><button type="button" className="button" onClick={() => go('/sensor')}>Zum Sensor</button></div>}
     {renaming && <NameSheet title="Umbenennen" initial={horse.name} action="Speichern" onSave={(n) => renameHorse(id, n)} onClose={() => setRenaming(false)} />}

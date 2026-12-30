@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { GAIT_NAME, german } from '../analysis/insight.ts';
 import { removePlan, savePlan, type State } from '../data/store.ts';
 import { keptRounds, LIMITS, nextStep, phases, total, workSeconds, type Phase, type Plan } from '../training/plan.ts';
+import { hasPhone } from '../sensor/phone.ts';
 import { startRun, useRun } from '../training/session.ts';
 import { Back, clock, day, Icon, NameSheet, Segments, Sheet } from './parts.tsx';
+import { lastPlace, PLACES, setLastPlace, WHERE } from './PhoneSheet.tsx';
 import { go, useTwo } from './route.ts';
 
 const HEIGHT = { walk: 0.36, trot: 0.68, canter: 1 }, COLOR = { walk: 'var(--walk)', trot: 'var(--trot)', canter: 'var(--canter)' };
@@ -44,7 +46,8 @@ function Step({ label, value, unit, limits: [lo, hi, step], text, onSet }: { lab
 }
 
 function Detail({ s, plan, open, busy }: { s: State; plan: Plan; open: boolean; busy: boolean }) {
-  const [renaming, setRenaming] = useState(false), [removing, setRemoving] = useState(false), [horse, setHorse] = useState(() => localStorage.getItem('bascule.pferd') ?? s.horses[0]?.id ?? '');
+  const [renaming, setRenaming] = useState(false), [removing, setRemoving] = useState(false), [horse, setHorse] = useState(() => localStorage.getItem('bascule.pferd') ?? s.horses[0]?.id ?? ''), [place, setPlace] = useState<'none' | 'rider' | 'saddle'>(() => (hasPhone() ? (localStorage.getItem('bascule.training.iphone') === 'aus' ? 'none' : lastPlace()) : 'none'));
+  const phone = hasPhone() && s.sensor.phase === 'off' && !s.phone;
   const own = s.trainings.filter((t) => t.plan.id === plan.id && (!horse || t.horse === horse)).sort((a, b) => b.start - a.start), last = own[0], next = nextStep(plan, own), list = phases(plan), on = s.sensor.phase === 'on';
   const work = (x: Partial<Plan['work']>) => savePlan({ ...plan, work: { ...plan.work, ...x } }), rest = (x: Partial<Plan['rest']>) => savePlan({ ...plan, rest: { ...plan.rest, ...x } });
   const min = { text: clock, unit: 'min' };
@@ -65,11 +68,12 @@ function Detail({ s, plan, open, busy }: { s: State; plan: Plan; open: boolean; 
       <Step label="Schritt danach" value={plan.cool} limits={LIMITS.cool} {...min} onSet={(cool) => savePlan({ ...plan, cool })} />
       <div className="row mid"><button type="button" className="link" onClick={() => rest({ gait: plan.rest.gait === 'walk' ? 'trot' : 'walk' })}>Pause im {plan.rest.gait === 'walk' ? 'Trab' : 'Schritt'} reiten</button>{s.plans.length > 1 && <button type="button" className="link" style={{ color: 'var(--mark-text)' }} onClick={() => setRemoving(true)}>Plan löschen</button>}</div>
     </details>
+    {phone && <div style={{ margin: '14px 0 0' }}><p className="small" style={{ marginBottom: 4 }}>Mit dem iPhone aufnehmen</p><Segments label="Mit dem iPhone aufnehmen" options={[['none', 'Nein'], ...PLACES]} value={place} onPick={(p) => { setPlace(p); localStorage.setItem('bascule.training.iphone', p === 'none' ? 'aus' : 'an'); if (p !== 'none') setLastPlace(p); }} /></div>}
     <div className="begin">
       {s.horses.length > 0 && <select aria-label="Pferd" value={horse} onChange={(e) => setHorse(e.target.value)}>{s.horses.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}<option value="">Ohne Pferd</option></select>}
-      <button type="button" className="button" disabled={busy} onClick={() => { if (horse) localStorage.setItem('bascule.pferd', horse); void startRun(plan, horse || null); go('/training/lauf'); }}>Training starten</button>
+      <button type="button" className="button" disabled={busy} onClick={() => { if (horse) localStorage.setItem('bascule.pferd', horse); void startRun(plan, horse || null, phone && place !== 'none' ? place : null); go('/training/lauf'); }}>Training starten</button>
     </div>
-    <p className="small muted">{on ? `Sensor verbunden: Die Aufnahme startet mit${plan.work.pace ? ', und die Stimme achtet auf Gangart und Tempo' : ', und die Stimme achtet auf die Gangart'}.` : <>Ohne Sensor sagt die Stimme nur die Zeiten an. <a className="inline" href="#/sensor">Sensor verbinden</a></>}</p>
+    <p className="small muted">{phone && place !== 'none' ? WHERE[place] : on ? `Sensor verbunden: Die Aufnahme startet mit${plan.work.pace ? ', und die Stimme achtet auf Gangart und Tempo' : ', und die Stimme achtet auf die Gangart'}.` : <>Ohne Sensor sagt die Stimme nur die Zeiten an. <a className="inline" href="#/sensor">Sensor verbinden</a></>}</p>
     {removing && <Sheet title={`${plan.name} löschen?`} onClose={() => setRemoving(false)}><p>Schon gerittene Trainings bleiben erhalten.</p><button type="button" className="button danger" onClick={() => { removePlan(plan.id); go('/training'); }}>Löschen</button><button type="button" className="button plain" onClick={() => setRemoving(false)}>Behalten</button></Sheet>}
     {renaming && <NameSheet title="Plan umbenennen" initial={plan.name} action="Speichern" onSave={(name) => savePlan({ ...plan, name })} onClose={() => setRenaming(false)} />}
   </section>;

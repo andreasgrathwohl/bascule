@@ -44,7 +44,7 @@ export function Report({ a, ride, all, part, trainings }: { a: Analysis; ride: R
   if (course && jumps) groups.push([p('strecke', 'Strecke', <Course a={a} c={course} at={at} setAt={setAt} pulse={pulse} />), p('tempo', 'Tempo', <Pace a={a} c={course} show={showAt} />)],
     [...(steps ? [steps] : []), p('galopp', 'Galopp', <Canter a={a} c={course} ride={ride} before={before} />), ...(a.jumps.length && !steps ? [jumps] : [])], ...(a.jumps.length && steps ? [[jumps]] : []));
   else if (steps) groups.push([steps]);
-  if (ride.sport === 2) groups.push([p('spruenge', 'Sprünge', <Jumps a={a} at={at} setAt={setAt} />), ...(a.jumps.length ? [p('werte', 'Werte', <JumpValues a={a} ride={ride} before={before} />)] : [])]);
+  if (ride.sport === 2 && ride.source !== 'rider') groups.push([p('spruenge', 'Sprünge', <Jumps a={a} at={at} setAt={setAt} />), ...(a.jumps.length ? [p('werte', 'Werte', <JumpValues a={a} ride={ride} before={before} />)] : [])]);
   if (!course) groups.push([p('verlauf', 'Verlauf', <>{ride.sport === 3 && <p className="pad small muted" style={{ marginBottom: 14 }}>Ohne GPS-Empfang gibt es keine Strecke, kein Tempo und keine Höhenmeter. Alles andere siehst du hier.</p>}{timeline}</>), p('hand', 'Hand', <Hands a={a} />)]);
   if (present.length) groups.push([p('takt', 'Takt', <Beat a={a} gait={gait} jump={showAt} />), p('bewegung', 'Bewegung', <Values ride={ride} gait={gait} before={before} />)]);
 

@@ -30,7 +30,7 @@ function valuesOf(ride: Ride, a: Analysis): Picture['values'] {
   const h = handSums(a);
   add('Dauer', `${clock(a.duration)} min`);
   if (ride.sport !== 3) { add('Linke Hand', `${clock(h.left)} min`); add('Rechte Hand', `${clock(h.right)} min`); }
-  from('trot', METRICS, 'rise', (i, v) => show(i, v, 'trot'), 'Vertikale Bewegung, Trab'); from('trot', METRICS, 'steady', (i, v) => show(i, v, 'trot'), 'Gleichmäßig im Trab'); from('canter', METRICS, 'steady', (i, v) => show(i, v, 'canter'), 'Gleichmäßig im Galopp');
+  from('trot', METRICS, 'rise', (i, v) => show(i, v, 'trot'), 'Vertikale Bewegung, Trab'); from('trot', METRICS, 'steady', (i, v) => show(i, v, 'trot'), 'Taktreinheit im Trab'); from('canter', METRICS, 'steady', (i, v) => show(i, v, 'canter'), 'Taktreinheit im Galopp');
   return out;
 }
 

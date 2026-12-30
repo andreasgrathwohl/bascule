@@ -1,12 +1,13 @@
 // Ein laufendes Training: Uhr, Sensor, Ansagen und das Merken über einen Neustart der App hinweg.
 import { useSyncExternalStore } from 'react';
-import { addTraining, command, holdLive, leaveLive, rejoin, snapshot, startLive } from '../data/store.ts';
+import { addTraining, command, holdLive, leaveLive, rejoin, snapshot, startLive, startPhone } from '../data/store.ts';
 import { Coach, type CoachState, type Cue, type Sense } from './coach.ts';
 import { phases, type Plan, type Training } from './plan.ts';
 import { askNotifications, give, planNotifications } from './voice.ts';
+import type { Place } from 'bascule-auswertung';
 import { nudgeWatch, onWatch, toWatch } from './watch.ts';
 
-export interface Run { plan: Plan; horse: string | null; coach: Coach; sense: Sense | null; /** letzter Hinweis und wann */ hint: { text: string; at: number } | null; tick: number }
+export interface Run { plan: Plan; horse: string | null; coach: Coach; sense: Sense | null; /** letzter Hinweis und wann */ hint: { text: string; at: number } | null; tick: number; /** Warum nicht aufgenommen wird */ problem?: string }
 const KEEP = 'bascule.training.laeuft';
 let run: Run | null = null, timer: ReturnType<typeof setInterval> | undefined, ticks = 0;
 const listeners = new Set<() => void>();
@@ -17,9 +18,9 @@ function keep() { if (run) localStorage.setItem(KEEP, JSON.stringify({ plan: run
 function changed() { keep(); toWatch(run?.coach.s ?? null); if (document.visibilityState === 'hidden') void planNotifications(run?.coach.ahead() ?? []); }
 
 function sense(): Sense | null {
-  const { live, sensor } = snapshot();
+  const { live, sensor, phone } = snapshot();
   if (!live || live.lost) return null;
-  return { gait: live.view.gait, speed: sensor.status?.speed ?? null };
+  return { gait: live.view.gait, speed: phone ? phone.speed : sensor.status?.speed ?? null };
 }
 function out(cues: Cue[]) {
   if (!cues.length || !run) return;
@@ -38,7 +39,8 @@ function beat() {
 }
 function go(r: Run) { clearInterval(timer); holdLive(true); show(r); timer = setInterval(beat, 1000); }
 
-export async function startRun(plan: Plan, horse: string | null) {
+/** source: ohne Sensor mit dem iPhone aufnehmen. Geht das nicht, läuft das Training trotzdem und sagt warum. */
+export async function startRun(plan: Plan, horse: string | null, source: Place | null = null) {
   await askNotifications();
   const coach = new Coach(phases(plan), Date.now());
   go({ plan, horse, coach, sense: null, hint: null, tick: Date.now() });
@@ -46,6 +48,7 @@ export async function startRun(plan: Plan, horse: string | null) {
   // Mit Sensor läuft die Aufnahme gleich mit, sonst fehlte der Anfang in der Auswertung.
   const { sensor } = snapshot();
   if (sensor.phase === 'on') { if (!sensor.status?.recording) await command('start', plan.work.gait === 'canter' ? 3 : undefined); await startLive(true); }
+  else if (source) try { await startPhone(3, horse, source); } catch (e) { if (run) show({ ...run, problem: `Ohne Aufnahme: ${e instanceof Error ? e.message : String(e)}` }); }
 }
 export function control(what: 'pause' | 'resume' | 'skip') {
   if (!run) return;

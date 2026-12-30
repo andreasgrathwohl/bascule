@@ -1,5 +1,5 @@
 import { LiveRide, type LiveView } from 'bascule-auswertung/live';
-import { ANALYSIS_VERSION, LEVEL_S, type Analysis } from 'bascule-auswertung';
+import { ANALYSIS_VERSION, LEVEL_S, type Analysis, type Place } from 'bascule-auswertung';
 import { useSyncExternalStore } from 'react';
 import { analyseFile, gpxOf, makeExamples } from '../analysis/client.ts';
 import { intervalHeadline, intervalsOf, trainingOf } from '../analysis/intervals.ts';
@@ -8,13 +8,14 @@ import { crossHeadline, crossMetrics } from '../analysis/cross.ts';
 import { jumpHeadline, jumpMetrics } from '../analysis/jumps.ts';
 import { DemoDevice } from '../demo/device.ts';
 import { connectBluetooth } from '../sensor/bluetooth.ts';
+import { hasPhone, phone, PHONE_RATE, startPhoneFile } from '../sensor/phone.ts';
 import { FLAG, Sensor, type Sport, type Status, type StoredRide } from '../sensor/protocol.ts';
-import { transferRide } from '../sensor/transfer.ts';
+import { goodPages, transferRide } from '../sensor/transfer.ts';
 import { analysisName, matchHorses, plan, rawName, readBackup, restoreRide, saveable, writeBackup, type Backup, type Plan } from './backup.ts';
 import { openFiles, type Files } from './files.ts';
 import { clearShared, shareFile, shareTarget } from './share.ts';
 import { inMinutes, TEMPLATES, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
-import type { Ground, Horse, Library, Ride } from './types.ts';
+import type { Ground, Horse, HorseEvent, Library, Ride } from './types.ts';
 
 export interface SensorView {
   phase: 'off' | 'connecting' | 'on' | 'transfer';
@@ -26,13 +27,15 @@ export interface SensorView {
   progress: { ride: number; index: number; count: number; share: number } | null;
   error: string | null;
 }
-export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; plans: TrainingPlan[]; trainings: Training[]; busy: string | null; sensor: SensorView; live: LiveState | null; backup: BackupState }
+export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; plans: TrainingPlan[]; trainings: Training[]; busy: string | null; sensor: SensorView; live: LiveState | null; phone: PhoneRide | null; backup: BackupState }
+/** Laufende Aufnahme mit dem iPhone. place: Standort erlaubt, sonst ohne Tempo und nur bei offener App */
+export interface PhoneRide { id: string; since: number; speed: number | null; source: Place; place: boolean; precise: boolean }
 export interface LiveState { since: number; view: LiveView; /** Verbindung weg, die Aufnahme im Sensor läuft weiter */ lost: boolean; example: boolean }
 export interface BackupState { phase: 'idle' | 'save' | 'restore'; share: number; note: string | null; error: string | null }
 const IDLE: BackupState = { phase: 'idle', share: 0, note: null, error: null };
 
 const OFF: SensorView = { phase: 'off', name: '', example: false, status: null, fresh: [], progress: null, error: null };
-let state: State = { loaded: false, error: null, horses: [], rides: [], plans: TEMPLATES, trainings: [], busy: null, sensor: OFF, live: null, backup: IDLE };
+let state: State = { loaded: false, error: null, horses: [], rides: [], plans: TEMPLATES, trainings: [], busy: null, sensor: OFF, live: null, phone: null, backup: IDLE };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((f) => f()); };
 const setSensor = (patch: Partial<SensorView>) => set({ sensor: { ...state.sensor, ...patch } });
@@ -62,6 +65,7 @@ export async function load() {
     if (text) { const lib = JSON.parse(text) as Library; set({ horses: lib.horses, rides: lib.rides, plans: lib.plans ?? TEMPLATES, trainings: (lib.trainings ?? []).map(inMinutes) }); }
     set({ loaded: true });
     void clearShared();
+    await recoverPhone();
     void analysePending();
   } catch (e) { set({ error: `Die Ritte lassen sich nicht laden: ${message(e)}` }); }
 }
@@ -80,11 +84,11 @@ async function analysePending() {
         const data = await files.read(rawName(ride.id));
         if (!data) throw new Error('Die Aufzeichnung fehlt.');
         const horse = state.horses.find((h) => h.id === ride.horse);
-        const { analysis, startMs } = await analyseFile(data, horse?.leadReference);
+        const { analysis, startMs } = await analyseFile(data, ride.source ? undefined : horse?.leadReference);
         await files.writeText(analysisName(ride.id), JSON.stringify(analysis));
         // Die Seite nur aus einem Ritt lernen, in dem beide Hände galoppiert wurden.
         const c = analysis.table.canter;
-        if (horse && !horse.leadReference && analysis.leadReference && c.left > 20 && c.right > 20) set({ horses: state.horses.map((h) => (h.id === horse.id ? { ...h, leadReference: analysis.leadReference! } : h)) });
+        if (horse && !ride.source && !horse.leadReference && analysis.leadReference && c.left > 20 && c.right > 20) set({ horses: state.horses.map((h) => (h.id === horse.id ? { ...h, leadReference: analysis.leadReference! } : h)) });
         const metrics = { ...toMetrics(analysis), ...jumpMetrics(analysis), ...crossMetrics(analysis) };
         patchRide(ride.id, { state: 'ready', version: ANALYSIS_VERSION, metrics, pattern: pattern(analysis, 48, LEVEL_S), seconds: Math.round(analysis.duration), start: ride.start || Math.round(startMs) });
         refreshHeadline(ride.id, analysis);
@@ -99,7 +103,7 @@ function refreshHeadline(id: string, a: Analysis) {
   if (!ride?.metrics) return;
   const m = ride.metrics, before = comparable(ride, state.rides), general = () => headline(a, m, before);
   const work = intervalsOf(ride, a, state.trainings);
-  patchRide(id, { headline: work ? intervalHeadline(work) : ride.sport === 2 ? jumpHeadline(a, m, before) : ride.sport === 3 ? crossHeadline(a, m, before, general) : general() });
+  patchRide(id, { headline: work ? intervalHeadline(work) : ride.sport === 2 && ride.source !== 'rider' ? jumpHeadline(a, m, before) : ride.sport === 3 ? crossHeadline(a, m, before, general) : general() });
 }
 
 export async function loadAnalysis(id: string): Promise<Analysis | null> {
@@ -114,6 +118,9 @@ export function addHorse(name: string): Horse {
   return h;
 }
 export function renameHorse(id: string, name: string) { set({ horses: state.horses.map((h) => (h.id === id ? { ...h, name: name.trim() } : h)) }); void save(); }
+
+export function saveEvent(horse: string, e: HorseEvent) { set({ horses: state.horses.map((h) => (h.id === horse ? { ...h, events: [...(h.events ?? []).filter((x) => x.id !== e.id), e].sort((a, b) => a.day - b.day) } : h)) }); void save(); }
+export function removeEvent(horse: string, id: string) { set({ horses: state.horses.map((h) => (h.id === horse ? { ...h, events: h.events?.filter((x) => x.id !== id) } : h)) }); void save(); }
 
 /** Pferd, Sportart oder Boden ändern: Der Satz bezieht sich danach auf andere Vergleichsritte. */
 export async function changeRide(id: string, patch: { horse?: string | null; sport?: Sport; ground?: Ground }) {
@@ -148,6 +155,7 @@ async function refresh() {
 let demo: DemoDevice | null = null;
 export async function connect(mode: 'known' | 'choose' | 'example') {
   if (state.sensor.phase !== 'off') return;
+  if (state.phone) { setSensor({ error: 'Beende zuerst die Aufnahme mit dem iPhone.' }); return; }
   const example = mode === 'example';
   set({ sensor: { ...OFF, phase: 'connecting', example } });
   try {
@@ -240,7 +248,7 @@ export async function startLive(fresh = false) {
 /** Solange ein Training läuft, zählt es auch ohne offene Live-Seite weiter. */
 let training = false;
 export const holdLive = (on: boolean) => { training = on; };
-export function leaveLive() { if (training) return; watching = false; if (!state.sensor.status?.recording || !sensor) void stopLive(); }
+export function leaveLive() { if (training || state.phone) return; watching = false; if (!state.sensor.status?.recording || !sensor) void stopLive(); }
 async function stopLive() { if (!counting) return; endLive(); await sensor?.setLive(false).catch(() => {}); }
 function endLive() { clearInterval(ticking); counting = null; if (state.live) set({ live: null }); }
 
@@ -317,4 +325,72 @@ export async function restoreBackup(b: Backup, withDeleted: boolean) {
   } catch (e) { console.error(e); set({ backup: { ...IDLE, error: `Nach ${good} von ${todo.length} Ritten abgebrochen: ${message(e)} Was schon da ist, bleibt.` } }); }
   await lock?.release().catch(() => {});
   void analysePending();
+}
+
+// ---------- iPhone als Sensor ----------
+
+let phoneTick: ReturnType<typeof setInterval> | undefined, listening = false;
+function listen() {
+  if (listening) return;
+  listening = true;
+  void phone.addListener('live', (e) => { if (!state.phone) return; counting?.add(e.first, e.step, e.values); set({ phone: { ...state.phone, speed: e.speed } }); });
+  void phone.addListener('ended', (e) => { if (state.phone) void stopPhone().then(() => set({ error: e.error })); });
+}
+function follow(ride: PhoneRide) {
+  counting = new LiveRide(PHONE_RATE, ride.source);
+  set({ phone: ride, live: { since: ride.since, view: counting.view(), lost: false, example: false } });
+  clearInterval(phoneTick);
+  phoneTick = setInterval(showLive, 1000);
+}
+
+/** Beginnt sofort. Wirft mit einem Satz, den man versteht. */
+export async function startPhone(sport: Sport, horse: string | null, source: Place) {
+  if (state.phone) return;
+  if (state.sensor.phase !== 'off') throw new Error('Ein Sensor ist verbunden. Nimm mit ihm auf oder trenne ihn zuerst.');
+  const may = await phone.prepare();
+  if (!may.motion) throw new Error('Dieses Gerät hat keinen Bewegungssensor.');
+  listen();
+  const since = Date.now(), taken = new Set(state.rides.map((r) => r.id));
+  let number = Math.floor(since / 1000);
+  while (taken.has(`iphone-${number}`)) number++;
+  const id = `iphone-${number}`;
+  // Erst merken, dann aufnehmen: Bricht die App ab, findet sie die Datei beim nächsten Start.
+  set({ rides: [...state.rides, { id, number, pages: 0, start: since, seconds: 0, sport, horse, state: 'loading', source }] });
+  await save();
+  try { await startPhoneFile(rawName(id), number, sport, source); } catch (e) { set({ rides: state.rides.filter((r) => r.id !== id) }); await save(); throw e; }
+  follow({ id, since, speed: null, source, place: may.place, precise: may.precise });
+}
+
+/** Ergibt die Kennung des Ritts, null = zu kurz und verworfen */
+export async function stopPhone(): Promise<string | null> {
+  const ride = state.phone;
+  if (!ride) return null;
+  const done = await phone.stop();
+  clearInterval(phoneTick);
+  counting = null;
+  set({ phone: null, live: null });
+  if (done.error) set({ error: done.error });
+  const kept = await keepPhone(ride.id);
+  void analysePending();
+  return kept ? ride.id : null;
+}
+
+/** Übernimmt, was heil in der Datei steht. Kürzer als zehn Sekunden war ein Versehen. */
+async function keepPhone(id: string): Promise<boolean> {
+  const ride = state.rides.find((r) => r.id === id), data = await files.read(rawName(id)), pages = ride && data ? goodPages(data, ride.number) : 0;
+  if (!ride || pages < 15) { set({ rides: state.rides.filter((r) => r.id !== id) }); await save(); await files.remove(rawName(id)); return false; }
+  patchRide(id, { state: 'raw', pages });
+  await save();
+  return true;
+}
+
+/** Nach einem Neustart: Läuft die Aufnahme noch, geht es weiter; sonst wird gerettet, was da ist. */
+async function recoverPhone() {
+  const open = state.rides.filter((r) => r.source && r.state === 'loading' && !r.removed);
+  if (!open.length) return;
+  const now = hasPhone() ? await phone.status().catch(() => null) : null;
+  for (const r of open) {
+    if (now?.recording && now.name === rawName(r.id)) { listen(); follow({ id: r.id, since: r.start, speed: null, source: r.source!, place: now.place, precise: now.precise }); }
+    else await keepPhone(r.id);
+  }
 }

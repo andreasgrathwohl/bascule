@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { comparable, GAIT_NAME, METRICS, show, usual, type MetricInfo, type Moving } from '../analysis/insight.ts';
 import { CROSS_METRICS, CROSS_TOTALS, showCross } from '../analysis/cross.ts';
 import { JUMP_METRICS, showJump, type JumpMetric } from '../analysis/jumps.ts';
-import type { Ride } from '../data/types.ts';
+import { eventName, sinceEvent } from '../analysis/events.ts';
+import type { Horse, HorseEvent, Ride } from '../data/types.ts';
 import { Chart } from './chart.tsx';
+import { EventSheet } from './EventSheet.tsx';
 import { SPORT } from './HorsesPage.tsx';
 import { day, Segments } from './parts.tsx';
 import { go, useTwo } from './route.ts';
@@ -23,8 +25,9 @@ const FIRST: Record<number, string[]> = {
 };
 
 /** Werte über die letzten zwölf Ritte einer Sportart. */
-export function Trend({ rides }: { rides: Ride[] }) {
-  const ready = rides.filter((r) => r.state === 'ready' && r.start > 0), sports = ([1, 2, 3] as const).filter((x) => ready.filter((r) => r.sport === x).length >= 3), two = useTwo();
+export function Trend({ horse, rides }: { horse: Horse; rides: Ride[] }) {
+  // iPhone und Sensor messen verschieden: je Sportart nur, womit zuletzt geritten wurde.
+  const all = rides.filter((r) => r.state === 'ready' && r.start > 0), ready = all.filter((r) => r.source === all.find((x) => x.sport === r.sport)!.source), events = horse.events ?? [], [adding, setAdding] = useState(false), sports = ([1, 2, 3] as const).filter((x) => ready.filter((r) => r.sport === x).length >= 3), two = useTwo();
   const [picked, setPicked] = useState<Record<number, string>>({}), [sport, setSport] = useState<number>(() => ready.find((r) => sports.some((x) => x === r.sport))?.sport ?? 1);
   const now = sports.find((x) => x === sport) ?? sports[0];
   const own = useMemo(() => ready.filter((r) => r.sport === now).slice(0, 12).reverse(), [rides, now]);
@@ -33,22 +36,25 @@ export function Trend({ rides }: { rides: Ride[] }) {
   const c = options.find((o) => o.key === (picked[now] ?? FIRST[now][0])) ?? options[0], grid = [...FIRST[now].map((k) => options.find((o) => o.key === k)), ...options].filter((o, i, l): o is Choice => !!o && l.indexOf(o) === i).slice(0, 6);
   if (!c) return null;
   return <section className="trend" aria-label="Entwicklung">
-    <div className="row mid"><h2>Entwicklung</h2>{sports.length === 1 && <span className="small muted">{SPORT[now]}</span>}</div>
+    <div className="row mid"><h2>Entwicklung{sports.length === 1 && <span className="small muted"> {SPORT[now]}</span>}</h2><button type="button" className="link" onClick={() => setAdding(true)}>Ereignis eintragen</button></div>
     {sports.length > 1 && <Segments label="Sportart" options={sports.map((x) => [x as number, SPORT[x]])} value={now as number} onPick={setSport} />}
-    {two ? <div className="trends">{grid.map((o) => <div className="paper panel" key={o.key}><h3>{o.group === 'Gelände' || o.group === 'Sprünge' ? o.info.label : `${o.group}: ${o.info.label}`}</h3><Line c={o} own={own} rides={rides} height={104} /></div>)}</div>
-      : <div className="paper panel"><select aria-label="Wert" value={c.key} onChange={(e) => setPicked({ ...picked, [now]: e.target.value })}>{groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map((o) => <option key={o.key} value={o.key}>{g}: {o.info.label}</option>)}</optgroup>)}</select><Line c={c} own={own} rides={rides} height={150} /></div>}
-    <p className="small muted">Blaues Feld: üblicher Bereich. Ein Punkt ist ein Ritt, tippe ihn an, um ihn zu öffnen.</p>
+    {two ? <div className="trends">{grid.map((o) => <div className="paper panel" key={o.key}><h3>{o.group === 'Gelände' || o.group === 'Sprünge' ? o.info.label : `${o.group}: ${o.info.label}`}</h3><Line c={o} own={own} rides={rides} events={events} height={104} /></div>)}</div>
+      : <div className="paper panel"><select aria-label="Wert" value={c.key} onChange={(e) => setPicked({ ...picked, [now]: e.target.value })}>{groups.map((g) => <optgroup key={g} label={g}>{options.filter((o) => o.group === g).map((o) => <option key={o.key} value={o.key}>{g}: {o.info.label}</option>)}</optgroup>)}</select><Line c={c} own={own} rides={rides} events={events} height={140} /></div>}
+    <p className="small muted">Blaues Feld: üblich. Tippe auf einen Punkt für den Ritt.</p>
+    {adding && <EventSheet horse={horse} onClose={() => setAdding(false)} />}
   </section>;
 }
 
-function Line({ c, own, rides, height }: { c: Choice; own: Ride[]; rides: Ride[]; height: number }) {
+function Line({ c, own, rides, events, height }: { c: Choice; own: Ride[]; rides: Ride[]; events: HorseEvent[]; height: number }) {
   const points = own.filter((r) => r.metrics?.[c.key] !== undefined).map((r) => ({ r, v: r.metrics![c.key] })), last = points.at(-1)!, u = usual(c.key, comparable(last.r, rides));
   const all = [...points.map((p) => p.v), ...(u ? [u.low, u.high] : [])], lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo || Math.abs(hi) || 1) * 0.15, base = height - 32, [from, to] = u ? [u.low, u.high].map((v) => c.text(v).replace(/ \S+\/min$/, '')) : ['', ''];
+  const since = sinceEvent(points.map((p) => ({ start: p.r.start, v: p.v })), events), marks = events.flatMap((e) => { const i = points.findIndex((p) => p.r.start >= e.day); return i > 0 ? [{ e, i: i - 0.5 }] : []; }), named = marks.filter((m, k) => marks[k + 1]?.i !== m.i);
   return <>
     <Chart height={height} label={`${c.info.label}: zuletzt ${c.text(last.v)}`}>{(w) => {
       const x = (i: number) => 10 + (i / Math.max(1, points.length - 1)) * (w - 20), y = (v: number) => base - ((v - lo + pad) / (hi - lo + 2 * pad)) * (base - 14), slot = w / points.length;
       return <>
         {u && <rect x="0" y={y(u.high) - 2} width={w} height={y(u.low) - y(u.high) + 4} rx="4" fill="var(--usual)" stroke="var(--usual-edge)" />}
+        {named.map(({ e, i }) => <g key={e.id}><line x1={x(i)} x2={x(i)} y1={14} y2={base} stroke="var(--muted)" strokeWidth="1.5" strokeDasharray="3 4" /><text x={x(i)} y={10} textAnchor={x(i) < 50 ? 'start' : x(i) > w - 50 ? 'end' : 'middle'} className="tick">{eventName(e).slice(0, 14)}</text></g>)}
         <path d={points.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p.v)}`).join('')} fill="none" stroke="var(--trot)" strokeWidth="2.5" strokeLinejoin="round" />
         {points.map((p, i) => <circle key={p.r.id} cx={x(i)} cy={y(p.v)} r={i === points.length - 1 ? 7 : 4.5} style={{ fill: 'var(--ink)' }} stroke="var(--paper)" strokeWidth="2" />)}
         {points.map((p, i) => <rect key={p.r.id} x={Math.min(w - slot, Math.max(0, x(i) - slot / 2))} width={slot} height={height - 18} fill="transparent" style={{ cursor: 'pointer' }} onClick={() => go(`/ritt/${p.r.id}`)} />)}
@@ -56,5 +62,6 @@ function Line({ c, own, rides, height }: { c: Choice; own: Ride[]; rides: Ride[]
       </>;
     }}</Chart>
     <div className="row mid"><strong className="big">{c.text(last.v)}</strong><span className="small muted">{u ? `üblich ${from === to ? to : `${from.replace(/ .*$/, '')} bis ${to}`}` : 'Üblich ab sieben Ritten'}</span></div>
+    {since && <p className="small">Seit {eventName(since.event)}: {c.text(since.after)}, davor {c.text(since.before)}</p>}
   </>;
 }

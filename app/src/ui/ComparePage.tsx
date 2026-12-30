@@ -15,7 +15,7 @@ import { fileName, fullDate, stamp, useSending } from './ShareSheet.tsx';
 
 /** Womit ein Ritt verglichen werden kann: fertige Ritte desselben Pferds, der letzte davor in derselben Sportart zuerst */
 export function partners(ride: Ride, all: Ride[]): Ride[] {
-  const own = all.filter((r) => r.id !== ride.id && r.horse === ride.horse && r.horse && r.state === 'ready' && !r.removed), rank = (r: Ride) => (r.sport === ride.sport ? 0 : 2) + (r.start <= ride.start ? 0 : 1);
+  const own = all.filter((r) => r.id !== ride.id && r.horse === ride.horse && r.horse && r.state === 'ready' && !r.removed && r.source === ride.source), rank = (r: Ride) => (r.sport === ride.sport ? 0 : 2) + (r.start <= ride.start ? 0 : 1);
   return own.sort((x, y) => rank(x) - rank(y) || Math.abs(x.start - ride.start) - Math.abs(y.start - ride.start));
 }
 const when = (r: Ride) => `${day(r.start)} ${time(r.start)}`;

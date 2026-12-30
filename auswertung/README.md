@@ -39,3 +39,8 @@ ohne fremde Pakete, läuft unverändert am PC und später in der App.
 die der Sensor per Bluetooth schickt. Gangart nach höchstens fünf Sekunden, ein Sprung gut
 eine Sekunde nach der Landung. An künstlichen Ritten geprüft: Zeiten je Gangart und Hand
 weichen höchstens fünf Sekunden vom fertigen Ritt ab.
+
+## Echten Ritt prüfen
+
+In der App „Teilen“, „Ganzer Ritt“, dann `node ritt.mjs <Datei>`. Zeigt je Fenster Gangart, Frequenz und Tempo aus dem GPS,
+mit `von bis` in Sekunden eine Stelle im Einzelnen. Ritte enthalten echte Orte und gehören nicht ins Repo.

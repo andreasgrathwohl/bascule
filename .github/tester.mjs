@@ -31,6 +31,14 @@ if (await inGroup()) { console.log('Ist schon Tester von Bascule.'); process.exi
 // Wer schon andere Apps testet, hat einen Eintrag: den verwenden. Apple lehnt einen zweiten ab.
 const known = testers.concat(await all(`betaTesters?filter[email]=${encodeURIComponent(user.attributes.username)}&limit=200`)).filter((t) => t.attributes.email?.toLowerCase() === mail);
 console.log(`Schon Tester anderer Apps: ${known.length > 0}, sieht alle Apps: ${user.attributes.allAppsVisible}`);
+// Nur auf ausdrücklichen Wunsch: diese eine App für das Konto sichtbar machen. Rolle und andere Apps bleiben.
+if (process.env.FREISCHALTEN === 'true' && !user.attributes.allAppsVisible) {
+  const seen = async () => (await all(`users/${user.id}/visibleApps?limit=200`)).map((a) => a.id), before = await seen();
+  if (!before.includes(app.id)) await api(`users/${user.id}/relationships/visibleApps`, { data: [{ type: 'apps', id: app.id }] });
+  const after = await seen();
+  if (!after.includes(app.id) || !before.every((id) => after.includes(id))) throw new Error('Die Freischaltung stimmt nicht, bitte in App Store Connect nachsehen.');
+  console.log(`Bascule sichtbar, vorher schon: ${before.includes(app.id)}`);
+}
 if (known.length) await api(`betaGroups/${group.id}/relationships/betaTesters`, { data: [{ type: 'betaTesters', id: known[0].id }] });
 else await api('betaTesters', { data: { type: 'betaTesters', attributes: { email: user.attributes.username, firstName: user.attributes.firstName, lastName: user.attributes.lastName }, relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } } } });
 if (!(await inGroup())) throw new Error('Apple hat zugestimmt, der Eintrag fehlt aber noch.');

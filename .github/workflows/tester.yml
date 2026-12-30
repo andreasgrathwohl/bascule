@@ -6,6 +6,10 @@ on:
       wer:
         description: Prüfwert aus .github/tester.mjs, NIE die Adresse (das Protokoll ist öffentlich)
         required: true
+      freischalten:
+        description: Dem Konto die App Bascule sichtbar machen
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -21,6 +25,7 @@ jobs:
       - run: node .github/tester.mjs
         env:
           WER: ${{ inputs.wer }}
+          FREISCHALTEN: ${{ inputs.freischalten }}
           KEY_ID: ${{ vars.ASC_KEY_ID }}
           ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}

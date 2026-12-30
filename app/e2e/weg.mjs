@@ -150,14 +150,14 @@ async function walk(name, viewport) {
   assert.deepEqual(await tiny(), [], `${name}: zu kleine Tippflächen bei Intervallen`);
   const rideUrl = page.url();
   // Sicherung: speichern, auf einem zweiten Gerät einspielen
-  await page.getByRole('link', { name: 'Mehr' }).click();
+  await page.getByRole('link', { name: 'Mehr' }).click(); await fits('Konto'); await short('Konto', 1.05); assert.deepEqual(await pale(), []); await page.getByRole('link', { name: 'Sicherung' }).click();
   await page.getByText('22 Ritte', { exact: false }).first().waitFor(); await fits('Sicherung'); await short('Sicherung', 1.05);
   const [file] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Sicherung erstellen' }).click()]);
   await page.getByText('Sicherung erstellt').waitFor(); await shot('14-gesichert');
   assert.match(file.suggestedFilename(), /^Bascule-.*\.bascule$/);
   await page.getByRole('link', { name: 'Einstellungen' }).click(); assert.deepEqual(await pale(), []);
   await page.getByRole('button', { name: 'Dunkel' }).click(); assert.deepEqual(await pale(), [], `${name}: Dunkel, zu wenig Kontrast`);
-  for (const to of ['#/', '#/training/ausdauer', '#/sensor', '#/sicherung']) { await page.goto(`${url}${to}`); await page.waitForTimeout(500); assert.deepEqual(await pale(), [], `${name}: Dunkel ${to}, zu wenig Kontrast`); }
+  for (const to of ['#/', '#/training/ausdauer', '#/sensor', '#/konto', '#/sicherung']) { await page.goto(`${url}${to}`); await page.waitForTimeout(500); assert.deepEqual(await pale(), [], `${name}: Dunkel ${to}, zu wenig Kontrast`); }
   await page.goto(rideUrl); await page.getByRole('heading', { name: 'Intervalle' }).waitFor(); assert.deepEqual(await pale(), [], `${name}: Dunkel Ritt, zu wenig Kontrast`); await shot('17-dunkel-intervalle');
   await tab('Strecke'); await page.getByRole('img', { name: /^Spur über/ }).waitFor(); assert.deepEqual(await pale(), []); await shot('18-dunkel-strecke');
   await page.goto(`${url}#/einstellungen`);
@@ -177,7 +177,7 @@ async function walk(name, viewport) {
   await other.getByLabel('Ritte nach Sportart').selectOption('3');
   await other.locator('a.ride-row', { hasText: 'Zum Ende kürzere Galoppsprünge' }).click(); await other.getByRole('img', { name: /^Spur über/ }).waitFor();
   // Noch einmal dieselbe Datei: nichts doppelt
-  await other.getByRole('link', { name: 'Mehr' }).click();
+  await other.getByRole('link', { name: 'Mehr' }).click(); await other.getByRole('link', { name: 'Sicherung' }).click();
   await other.getByLabel('Sicherungsdatei').setInputFiles(path);
   await other.getByText('Kein neuer Ritt, 22 schon hier').waitFor();
   console.log(name, heights.join(', '));

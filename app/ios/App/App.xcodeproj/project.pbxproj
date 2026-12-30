@@ -26,6 +26,7 @@
 		F80CFB8FCD77354BB42283F6 /* WatchPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */; };
 		A1C0DE000000000000000003 /* PhonePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000004 /* PhonePlugin.swift */; };
 		A1C0DE000000000000000005 /* Sender.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000006 /* Sender.swift */; };
+		A1C0DE000000000000000007 /* ApplePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000008 /* ApplePlugin.swift */; };
 		A1C0DE000000000000000001 /* RideWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000002 /* RideWriter.swift */; };
 /* End PBXBuildFile section */
 
@@ -74,6 +75,8 @@
 		C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchPlugin.swift; sourceTree = "<group>"; };
 		A1C0DE000000000000000004 /* PhonePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhonePlugin.swift; sourceTree = "<group>"; };
 		A1C0DE000000000000000006 /* Sender.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Sender.swift; sourceTree = "<group>"; };
+		A1C0DE000000000000000008 /* ApplePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ApplePlugin.swift; sourceTree = "<group>"; };
+		A1C0DE000000000000000009 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		A1C0DE000000000000000002 /* RideWriter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RideWriter.swift; sourceTree = "<group>"; };
 		F071C36F3A4E3A17E9DDDBEA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -145,6 +148,8 @@
 				C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */,
 				A1C0DE000000000000000004 /* PhonePlugin.swift */,
 				A1C0DE000000000000000006 /* Sender.swift */,
+				A1C0DE000000000000000008 /* ApplePlugin.swift */,
+				A1C0DE000000000000000009 /* App.entitlements */,
 				A1C0DE000000000000000002 /* RideWriter.swift */,
 			);
 			path = App;
@@ -276,6 +281,7 @@
 				F80CFB8FCD77354BB42283F6 /* WatchPlugin.swift in Sources */,
 				A1C0DE000000000000000003 /* PhonePlugin.swift in Sources */,
 				A1C0DE000000000000000005 /* Sender.swift in Sources */,
+				A1C0DE000000000000000007 /* ApplePlugin.swift in Sources */,
 				A1C0DE000000000000000001 /* RideWriter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -316,7 +322,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bascule.pferd.watchkitapp;
 				PRODUCT_NAME = BasculeWatch;
 				SDKROOT = watchos;
@@ -342,7 +348,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bascule.pferd.watchkitapp;
 				PRODUCT_NAME = BasculeWatch;
 				SDKROOT = watchos;
@@ -466,6 +472,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -474,7 +481,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = app.bascule.pferd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -488,6 +495,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -496,7 +504,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.3;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bascule.pferd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

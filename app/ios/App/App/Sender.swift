@@ -90,9 +90,11 @@ final class Sender {
                     if !stuck && (name != self.running || whole - size > Self.piece) { self.next() }
                     return
                 }
+                // Der Ritt ist auf dem Server gelöscht, also auch hier nicht mehr gewollt.
+                if code == 410 { self.pending = self.pending.filter { $0 != name }; if name == self.running { self.running = "" }; self.next(); return }
                 self.failures += 1
                 self.good = false
-                self.reason = code == 401 ? "Der Schlüssel stimmt nicht." : error != nil ? "Der Server ist nicht erreichbar." : "Der Server meldet Fehler \(code)."
+                self.reason = code == 401 ? "Melde dich unter Mehr, Konto neu an." : error != nil ? "Der Server ist nicht erreichbar." : "Der Server meldet Fehler \(code)."
                 // Nach dem Ritt noch ein paar Versuche, danach beim nächsten Öffnen.
                 if self.running.isEmpty && self.failures < 6 { self.queue.asyncAfter(deadline: .now() + 5 * Double(self.failures)) { self.next() } }
             }
@@ -108,7 +110,7 @@ final class Sender {
             r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
             self.session.dataTask(with: r) { body, answer, error in
                 let code = (answer as? HTTPURLResponse)?.statusCode ?? 0, ok = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["ok"] as? Bool ?? false
-                done(ok ? "" : code == 401 ? "Der Schlüssel stimmt nicht." : error != nil ? "Der Server ist nicht erreichbar." : "Dort antwortet kein Bascule-Server (\(code)).")
+                done(ok ? "" : code == 401 ? "Melde dich unter Mehr, Konto neu an." : error != nil ? "Der Server ist nicht erreichbar." : "Dort antwortet kein Bascule-Server (\(code)).")
             }.resume()
         }
     }

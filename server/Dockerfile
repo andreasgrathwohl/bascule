@@ -1,6 +1,6 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY server.mjs ./
+COPY server.mjs accounts.mjs records.mjs ./
 RUN mkdir /daten && chown node:node /daten
 USER node
 VOLUME /daten

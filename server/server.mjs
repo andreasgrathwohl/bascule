@@ -1,64 +1,110 @@
-// Nimmt Ritte an, während sie laufen (docs/SERVER.md). Ohne fremde Pakete.
-//   POST /ritt/<Kennung>?ab=<Byte>   hängt an, nur mit dem Schlüssel zum Senden
-//   GET  /ritte, GET /ritt/<Kennung>?ab=<Byte>   nur mit dem Schlüssel zum Lesen
+// Konten, Abgleich und Aufzeichnungen für Bascule (docs/SERVER.md). Ohne fremde Pakete.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { open, readdir, stat } from 'node:fs/promises';
+import { open, readdir, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { Accounts, newCode, Refused } from './accounts.mjs';
+import { Records } from './records.mjs';
 
-const PIECE = 1 << 20, RIDE = 400 << 20, ID = /^[A-Za-z0-9-]{1,64}$/;
+const PIECE = 1 << 20, TALK = 16 << 20, RIDE = 400 << 20, ID = /^[A-Za-z0-9-]{1,64}$/;
+// So heißen die Seiten in der App auf iPhone und Android. Anderen Webseiten antwortet der Browser nicht weiter.
+const ORIGINS = ['capacitor://localhost', 'https://localhost'];
 
-/** Beim ersten Start erzeugt und behalten. Zwei Schlüssel: Wer das Handy hat, kann damit nichts lesen. */
+/** Beim ersten Start erzeugt und behalten. senden und lesen sind für Aufnahmen ohne Konto und zum Prüfen von Ritten. */
 export function keysIn(folder) {
   mkdirSync(folder, { recursive: true });
-  const file = `${folder}/schluessel.json`;
-  if (!existsSync(file)) writeFileSync(file, JSON.stringify({ senden: randomBytes(18).toString('base64url'), lesen: randomBytes(18).toString('base64url') }), { mode: 0o600 });
-  return JSON.parse(readFileSync(file, 'utf8'));
+  const file = `${folder}/schluessel.json`, have = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}, key = () => randomBytes(18).toString('base64url');
+  const keys = { senden: have.senden ?? key(), lesen: have.lesen ?? key(), einrichten: have.einrichten ?? newCode() };
+  if (Object.keys(keys).some((k) => !have[k])) writeFileSync(file, JSON.stringify(keys), { mode: 0o600 });
+  return keys;
 }
 
-export function receiver(folder, keys) {
+export function receiver(folder, keys, { apple, origins = [] } = {}) {
+  const db = new DatabaseSync(`${folder}/bascule.db`);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL;');
+  const accounts = new Accounts(db, { setup: keys.einrichten, ...(apple ? { apple } : {}) }), path = (id) => `${folder}/${id}.bsc`, records = new Records(db, (id) => void rm(path(id), { force: true }).catch((e) => console.error(e.message)));
   const busy = new Set(), sizeOf = (f) => stat(f).then((s) => s.size, () => 0);
-  const may = (req, key) => { const a = Buffer.from(req.headers.authorization ?? ''), b = Buffer.from(`Bearer ${key}`); return a.length === b.length && timingSafeEqual(a, b); };
-  return createServer(async (req, res) => {
-    const say = (code, body) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+  const has = (req, key) => { const a = Buffer.from(req.headers.authorization ?? ''), b = Buffer.from(`Bearer ${key}`); return a.length === b.length && timingSafeEqual(a, b); };
+  async function body(req, most) {
+    const parts = []; let n = 0;
+    for await (const c of req) { n += c.length; if (n > most) throw new Refused(413, 'Zu groß'); parts.push(c); }
+    return Buffer.concat(parts);
+  }
+  const json = async (req, most = 1 << 16) => { try { const x = JSON.parse((await body(req, most)).toString('utf8') || '{}'); if (x && typeof x === 'object') return x; } catch (e) { if (e instanceof Refused) throw e; } throw new Refused(400, 'Unverständlich'); };
+
+  const server = createServer(async (req, res) => {
+    const origin = req.headers.origin;
+    if (origin && (ORIGINS.includes(origin) || origins.includes(origin))) for (const [k, v] of [['access-control-allow-origin', origin], ['vary', 'origin'], ['access-control-allow-headers', 'authorization, content-type'], ['access-control-allow-methods', 'GET, POST'], ['access-control-max-age', '86400']]) res.setHeader(k, v);
+    const say = (code, x) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(x)); };
     try {
-      const url = new URL(req.url, 'http://x'), id = url.pathname.match(/^\/ritt\/([^/]+)$/)?.[1], from = Number(url.searchParams.get('ab') ?? 0);
-      if (req.method === 'GET' && url.pathname === '/health') return say(200, { ok: true });
-      if (!may(req, req.method === 'POST' ? keys.senden : keys.lesen)) return say(401, { error: 'Schlüssel falsch' });
-      if (req.method === 'POST' && url.pathname === '/probe') return say(200, { ok: true });
-      if (req.method === 'GET' && url.pathname === '/ritte') {
+      if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      const url = new URL(req.url, 'http://x'), at = `${req.method} ${url.pathname}`;
+      // Den Kopf setzt Cloudflare. Ohne Tunnel davor zählt die Verbindung.
+      const from = String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress);
+      if (at === 'GET /health') return say(200, { ok: true });
+      if (at === 'POST /konto/nonce') return say(200, { nonce: accounts.nonce() });
+      if (at === 'POST /konto/anlegen') { const b = await json(req); return say(200, await accounts.guarded(from, () => accounts.create(b))); }
+      if (at === 'POST /konto/anmelden') { const b = await json(req); return say(200, await accounts.guarded(from, () => accounts.enter(b))); }
+      if (at === 'POST /konto/passwort') { const b = await json(req); return say(200, await accounts.guarded(from, () => accounts.renew(b))); }
+
+      const who = accounts.who(req.headers.authorization), no = () => say(401, { error: 'Melde dich neu an.' });
+      if (at === 'POST /probe') return who || has(req, keys.senden) ? say(200, { ok: true }) : no();
+      const id = url.pathname.match(/^\/ritt\/([^/]+)$/)?.[1];
+      if (!who && !(req.method === 'POST' ? id && has(req, keys.senden) : has(req, keys.lesen))) return no();
+      if (at === 'GET /ritte') {
         const names = (await readdir(folder)).filter((n) => n.endsWith('.bsc'));
-        return say(200, await Promise.all(names.map(async (n) => { const s = await stat(`${folder}/${n}`); return { id: n.slice(0, -4), size: s.size, changed: s.mtime.toISOString() }; })));
+        return say(200, (await Promise.all(names.map(async (n) => { const s = await stat(`${folder}/${n}`).catch(() => null); return s && { id: n.slice(0, -4), size: s.size, changed: s.mtime.toISOString() }; }))).filter(Boolean));
       }
-      if (!id || !ID.test(id) || !Number.isSafeInteger(from) || from < 0) return say(404, { error: 'Unbekannt' });
-      const file = `${folder}/${id}.bsc`, size = await sizeOf(file);
-      if (req.method === 'GET') {
-        if (!size) return say(404, { error: 'Unbekannt' });
-        if (from >= size) { res.writeHead(204, { 'x-size': size }); return res.end(); }
-        res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': size - from, 'x-size': size, 'cache-control': 'no-store' });
-        return createReadStream(file, { start: from, end: size - 1 }).on('error', () => res.destroy()).pipe(res);
-      }
-      if (req.method !== 'POST') return say(405, { error: 'Geht nicht' });
-      const parts = []; let n = 0;
-      for await (const c of req) { n += c.length; if (n > PIECE) { say(413, { error: 'Stück zu groß' }); return req.destroy(); } parts.push(c); }
-      if (busy.has(id)) return say(503, { error: 'Gleich noch einmal' });
-      busy.add(id);
-      try {
-        // Passt der Anschluss nicht, sagt die Größe dem Handy, wo es weitergeht. Doppeltes landet so nie in der Datei.
-        const now = await sizeOf(file);
-        if (from !== now) return say(409, { size: now });
-        if (now + n > RIDE) return say(413, { error: 'Ritt zu groß' });
-        const f = await open(file, 'a', 0o600);
-        try { await f.writeFile(Buffer.concat(parts)); await f.sync(); } finally { await f.close(); }
-        return say(200, { size: now + n });
-      } finally { busy.delete(id); }
-    } catch (e) { console.error(e.message); if (!res.headersSent) say(500, { error: 'Fehler im Server' }); else res.destroy(); }
+      if (id) return await piece(req, res, say, url, id);
+      if (!who) return no();
+      if (at === 'GET /konto') return say(200, accounts.about(who.id));
+      if (at === 'POST /abgleich') return say(200, { ...records.exchange(who.id, await json(req, TALK)), ...accounts.about(who.id) });
+      if (at === 'POST /konto/einladen') return say(200, { code: accounts.code((await json(req)).account ?? null) });
+      if (at === 'POST /konto/abmelden') { accounts.leave(who.hash); return say(200, { ok: true }); }
+      if (at === 'POST /konto/loeschen') { accounts.remove(who.id); return say(200, { ok: true }); }
+      return say(404, { error: 'Unbekannt' });
+    } catch (e) {
+      if (res.headersSent) return res.destroy();
+      if (e instanceof Refused) return say(e.code, { error: e.message });
+      console.error(e.message); say(500, { error: 'Fehler im Server' });
+    }
   });
+
+  /** Aufzeichnungen wachsen nur am Ende: POST hängt ab ?ab=<Byte> an, GET liefert von ?ab= bis ?bis=. */
+  async function piece(req, res, say, url, id) {
+    const from = Number(url.searchParams.get('ab') ?? 0), file = path(id);
+    if (!ID.test(id) || !Number.isSafeInteger(from) || from < 0) return say(404, { error: 'Unbekannt' });
+    if (req.method === 'GET') {
+      const size = await sizeOf(file), end = Math.min(size, Number(url.searchParams.get('bis')) || size);
+      if (!size) return say(404, { error: 'Unbekannt' });
+      if (from >= end) { res.writeHead(204); return res.end(); }
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': end - from, 'cache-control': 'no-store' });
+      return createReadStream(file, { start: from, end: end - 1 }).on('error', () => res.destroy()).pipe(res);
+    }
+    if (req.method !== 'POST') return say(405, { error: 'Geht nicht' });
+    const data = await body(req, PIECE);
+    if (records.removed(id)) return say(410, { error: 'Dieser Ritt ist gelöscht.' });
+    if (busy.has(id)) return say(503, { error: 'Gleich noch einmal' });
+    busy.add(id);
+    try {
+      // Passt der Anschluss nicht, sagt die Größe dem Gerät, wo es weitergeht. Doppeltes landet so nie in der Datei.
+      const now = await sizeOf(file);
+      if (from !== now) return say(409, { size: now });
+      if (now + data.length > RIDE) return say(413, { error: 'Ritt zu groß' });
+      const f = await open(file, 'a', 0o600);
+      try { await f.writeFile(data); await f.sync(); } finally { await f.close(); }
+      return say(200, { size: now + data.length });
+    } finally { busy.delete(id); }
+  }
+  server.accounts = accounts;
+  server.on('close', () => db.close());
+  return server;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const folder = process.env.ORDNER ?? '/daten', keys = keysIn(folder), port = Number(process.env.PORT ?? 8080);
-  const s = receiver(folder, keys).listen(port, () => console.log(`Bereit auf ${port}.\nSchlüssel für die App (senden): ${keys.senden}\nSchlüssel zum Auswerten (lesen): ${keys.lesen}`));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const folder = process.env.ORDNER ?? '/daten', keys = keysIn(folder), port = Number(process.env.PORT ?? 8080), here = process.env.ADRESSE || '<Adresse dieses Servers>', s = receiver(folder, keys);
+  s.listen(port, () => console.log(`Bereit auf ${port}.\n${s.accounts.empty ? `Noch kein Konto. Einladung für das erste: ${here}/${keys.einrichten}` : `${s.accounts.members().length} Konten.`}\nSchlüssel zum Auswerten (lesen): ${keys.lesen}`));
   for (const n of ['SIGTERM', 'SIGINT']) process.on(n, () => { s.close(() => process.exit(0)); s.closeIdleConnections(); });
 }

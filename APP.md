@@ -186,7 +186,8 @@ React, TypeScript und Capacitor für iPhone, iPad, Android; Bluetooth über
 `bluetooth-le`. Auswertung als eigenes Paket ohne Oberfläche in einem
 Hintergrund-Thread, am PC mit denselben Dateien prüfbar. Eine
 JSON-Datei für Pferde und Ritte, je Ritt eine Datei mit Rohdaten und eine mit der
-Auswertung; für einen Stall reicht das ohne Datenbank. Kein Server, kein Konto. Sicherung und
+Auswertung; für einen Stall reicht das ohne Datenbank. Ein Konto auf dem
+eigenen Server gleicht alle Geräte ab, geht aber auch ohne (`docs/SERVER.md`). Sicherung und
 Umzug zwischen Handy und Tablet als eine Datei.
 
 Eine Stunde sind rund 26 MB. Wie lange Bluetooth dafür braucht, zeigt erst

@@ -11,6 +11,8 @@ services:
     init: true
     volumes:
       - ritte:/daten
+    environment:
+      ADRESSE: ${ADRESSE:-}
     networks: [tunnel]
     read_only: true
     cap_drop: [ALL]

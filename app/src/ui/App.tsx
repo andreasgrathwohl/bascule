@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { State } from '../data/store.ts';
 import { useStore } from '../data/store.ts';
 import { HorsePage, HorsesPage, latest, LOOSE, SidePane } from './HorsesPage.tsx';
+import { AccountPage } from './AccountPage.tsx';
 import { BackupPage } from './BackupPage.tsx';
 import { LivePage } from './LivePage.tsx';
 import { Icon } from './parts.tsx';
@@ -20,6 +21,7 @@ function Screen({ s, route: [page = '', id = '', part = ''] }: { s: State; route
   if (page === 'sensor') return <SensorPage s={s} />;
   if (page === 'live') return <LivePage s={s} />;
   if (page === 'training') return id === 'lauf' ? <RunPage s={s} /> : <TrainingPage s={s} id={id} />;
+  if (page === 'konto') return <AccountPage s={s} />;
   if (page === 'einstellungen') return <SettingsPage />;
   if (page === 'sicherung') return <BackupPage s={s} />;
   if (page === 'pferd') return <HorsePage key={id} s={s} id={id} />;
@@ -34,7 +36,7 @@ function above(page: string, id: string, horse: string | undefined, list: boolea
   if (page === 'live') return '/sensor';
   if (page === 'training') return id ? '/training' : null;
   if (list) return null; // Dort steht die Rittliste daneben
-  if (page === 'ritt') return horse && horse !== LOOSE ? `/pferd/${horse}` : '/';
+  if (page === 'ritt') return `/pferd/${horse ?? LOOSE}`;
   return page === 'pferd' ? '/' : null;
 }
 
@@ -62,10 +64,10 @@ export function App() {
     <Screen s={s} route={[page, id, part]} />
     {peek && <div className="under" inert><div style={{ marginTop: -scrollOf(up!) }}><Screen s={s} route={parts(up!)} /></div></div>}
     <nav className="nav" aria-label="Hauptbereiche"><div>
-      {tab('#/', 'Pferde', !['sensor', 'live', 'sicherung', 'einstellungen', 'training'].includes(page), 'M4 20V9l8-5 8 5v11M9 20v-6h6v6')}
+      {tab('#/', 'Pferde', !['sensor', 'live', 'konto', 'sicherung', 'einstellungen', 'training'].includes(page), 'M4 20V9l8-5 8 5v11M9 20v-6h6v6')}
       {tab('#/training', 'Training', page === 'training', 'M12 8v5l3 2M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM9 2h6')}
       {tab('#/sensor', 'Sensor', page === 'sensor' || page === 'live', 'M12 12h.01M8 16a6 6 0 0 1 0-8M16 8a6 6 0 0 1 0 8M5 19a10 10 0 0 1 0-14M19 5a10 10 0 0 1 0 14')}
-      {tab('#/sicherung', 'Mehr', page === 'sicherung' || page === 'einstellungen', 'M4 7h16M4 12h16M4 17h16')}
+      {tab('#/konto', 'Mehr', page === 'konto' || page === 'sicherung' || page === 'einstellungen', 'M4 7h16M4 12h16M4 17h16')}
     </div></nav>
   </div>;
 }

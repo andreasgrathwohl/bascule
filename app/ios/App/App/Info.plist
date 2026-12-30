@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Nimmst du einen Ritt mit dem iPhone auf, misst Bascule damit Tempo und Strecke, auch bei gesperrtem Bildschirm. Der Ort bleibt auf deinem Gerät.</string>
+	<string>Nimmst du einen Ritt mit dem iPhone auf, misst Bascule damit Tempo und Strecke, auch bei gesperrtem Bildschirm. Der Ort bleibt auf deinem Gerät, mit einem Konto geht er auch an euren eigenen Server.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Damit nur du Bascule öffnen kannst, wenn du die Sperre einschaltest.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Nimmst du einen Ritt mit dem iPhone auf, erkennt Bascule daran Gangart, Hand und Takt.</string>
 	<key>UIBackgroundModes</key>

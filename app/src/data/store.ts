@@ -15,6 +15,9 @@ import { analysisName, matchHorses, plan, rawName, readBackup, restoreRide, save
 import { openFiles, type Files } from './files.ts';
 import { clearShared, shareFile, shareTarget } from './share.ts';
 import { inMinutes, TEMPLATES, type Plan as TrainingPlan, type Training } from '../training/plan.ts';
+import { invitation, address, Server, ServerError, type About, type AppleProof, type Login } from '../sync/server.ts';
+import { recordings, records, type Host, type Shared } from '../sync/sync.ts';
+import { appleProof } from './apple.ts';
 import type { Ground, Horse, HorseEvent, Library, Ride } from './types.ts';
 
 export interface SensorView {
@@ -27,7 +30,9 @@ export interface SensorView {
   progress: { ride: number; index: number; count: number; share: number } | null;
   error: string | null;
 }
-export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; plans: TrainingPlan[]; trainings: Training[]; busy: string | null; sensor: SensorView; live: LiveState | null; phone: PhoneRide | null; backup: BackupState }
+export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; plans: TrainingPlan[]; trainings: Training[]; busy: string | null; sensor: SensorView; live: LiveState | null; phone: PhoneRide | null; backup: BackupState; account: Account | null }
+/** Angemeldet am eigenen Server. ended: Die Anmeldung gilt nicht mehr */
+export interface Account extends About { at: string; busy: boolean; /** Ritte, die noch übertragen werden */ left: number; last: number; error: string | null; ended: boolean }
 /** Laufende Aufnahme mit dem iPhone. place: Standort erlaubt, sonst ohne Tempo und nur bei offener App */
 export interface PhoneRide { id: string; since: number; speed: number | null; source: Place; place: boolean; precise: boolean }
 export interface LiveState { since: number; view: LiveView; /** Verbindung weg, die Aufnahme im Sensor läuft weiter */ lost: boolean; example: boolean }
@@ -35,7 +40,7 @@ export interface BackupState { phase: 'idle' | 'save' | 'restore'; share: number
 const IDLE: BackupState = { phase: 'idle', share: 0, note: null, error: null };
 
 const OFF: SensorView = { phase: 'off', name: '', example: false, status: null, fresh: [], progress: null, error: null };
-let state: State = { loaded: false, error: null, horses: [], rides: [], plans: TEMPLATES, trainings: [], busy: null, sensor: OFF, live: null, phone: null, backup: IDLE };
+let state: State = { loaded: false, error: null, horses: [], rides: [], plans: TEMPLATES, trainings: [], busy: null, sensor: OFF, live: null, phone: null, backup: IDLE, account: null };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((f) => f()); };
 const setSensor = (patch: Partial<SensorView>) => set({ sensor: { ...state.sensor, ...patch } });
@@ -45,12 +50,13 @@ export const useStore = () => useSyncExternalStore((f) => { listeners.add(f); re
 
 const LIBRARY = 'bibliothek.json';
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-let files: Files, sensor: Sensor | null = null, stop = false;
+let files: Files, sensor: Sensor | null = null, stop = false, shared: Shared = { stable: '', since: 0, base: {} };
 
 let saving: Promise<void> = Promise.resolve();
-function save(): Promise<void> {
+function save(): Promise<void> { syncSoon(); return write(); }
+function write(): Promise<void> {
   saving = saving.catch(() => {}).then(() => {
-    const lib: Library = { format: 1, horses: state.horses, rides: state.rides, plans: state.plans, trainings: state.trainings };
+    const lib: Library = { format: 1, horses: state.horses, rides: state.rides, plans: state.plans, trainings: state.trainings, shared };
     return files.writeText(LIBRARY, JSON.stringify(lib));
   });
   saving.catch((e) => set({ error: `Speichern hat nicht geklappt: ${message(e)}` }));
@@ -62,11 +68,13 @@ export async function load() {
   try {
     files = openFiles();
     const text = await files.readText(LIBRARY);
-    if (text) { const lib = JSON.parse(text) as Library; set({ horses: lib.horses, rides: lib.rides, plans: lib.plans ?? TEMPLATES, trainings: (lib.trainings ?? []).map(inMinutes) }); }
+    if (text) { const lib = JSON.parse(text) as Library; set({ horses: lib.horses, rides: lib.rides, plans: lib.plans ?? TEMPLATES, trainings: (lib.trainings ?? []).map(inMinutes) }); if (lib.shared) shared = lib.shared; }
+    await openAccount();
     set({ loaded: true });
     void clearShared();
     await recoverPhone();
     void analysePending();
+    keepSyncing();
   } catch (e) { set({ error: `Die Ritte lassen sich nicht laden: ${message(e)}` }); }
 }
 
@@ -123,17 +131,31 @@ export function saveEvent(horse: string, e: HorseEvent) { set({ horses: state.ho
 export function removeEvent(horse: string, id: string) { set({ horses: state.horses.map((h) => (h.id === horse ? { ...h, events: h.events?.filter((x) => x.id !== id) } : h)) }); void save(); }
 
 /** Pferd, Sportart oder Boden ändern: Der Satz bezieht sich danach auf andere Vergleichsritte. */
-export async function changeRide(id: string, patch: { horse?: string | null; sport?: Sport; ground?: Ground }) {
+export async function changeRide(id: string, patch: { horse?: string | null; sport?: Sport; ground?: Ground; rider?: string }) {
   patchRide(id, patch);
   if (state.rides.find((r) => r.id === id)?.state === 'ready') { const a = await loadAnalysis(id); if (a) refreshHeadline(id, a); }
   await save();
 }
 export async function retry(id: string) { patchRide(id, { state: 'raw' }); await analysePending(); }
-export async function removeRide(id: string) {
-  patchRide(id, { removed: true, state: 'failed', metrics: undefined, pattern: undefined, headline: undefined });
+const each = (ids: string[], f: (r: Ride) => Ride) => { const s = new Set(ids); set({ rides: state.rides.map((r) => (s.has(r.id) ? f(r) : r)) }); };
+export async function removeRides(ids: string[]) {
+  each(ids, (r) => ({ ...r, removed: true, state: 'failed', metrics: undefined, pattern: undefined, headline: undefined }));
   await save();
-  await files.remove(rawName(id));
-  await files.remove(analysisName(id));
+  for (const id of ids) { await files.remove(rawName(id)); await files.remove(analysisName(id)); }
+}
+export async function archiveRides(ids: string[], on: boolean) { each(ids, ({ archived: _, ...r }) => (on ? { ...r, archived: true } : r)); await save(); }
+export async function assignRides(ids: string[], horse: string) {
+  each(ids, (r) => ({ ...r, horse }));
+  await save();
+  for (const id of ids) { const a = state.rides.find((r) => r.id === id)?.state === 'ready' && (await loadAnalysis(id)); if (a) refreshHeadline(id, a); }
+  await save();
+}
+/** Mit seinen Ereignissen. withRides: auch die Ritte löschen, sonst stehen sie danach unter „Noch ohne Pferd“. */
+export async function removeHorse(id: string, withRides: boolean) {
+  const own = state.rides.filter((r) => r.horse === id && !r.removed && r.id !== state.phone?.id).map((r) => r.id), loose = <T extends { horse: string | null }>(x: T): T => (x.horse === id ? { ...x, horse: null } : x);
+  if (withRides) await removeRides(own);
+  set({ horses: state.horses.filter((h) => h.id !== id), rides: state.rides.map(loose), trainings: state.trainings.map(loose) });
+  await save();
 }
 
 // ---------- Training ----------
@@ -201,7 +223,7 @@ export async function transferAll(horses: Record<number, string | null>) {
       if (stop) break;
       const id = rideId(r, device), horse = horses[r.id] ?? null;
       if (!state.rides.some((x) => x.id === id)) set({ rides: [...state.rides, { id, number: r.id, pages: r.pages, start: r.startUnix * 1000, seconds: r.seconds, sport: r.sport, horse, state: 'loading', ...(view.example ? { example: true } : {}) }] });
-      else patchRide(id, { horse });
+      else patchRide(id, { horse, remote: undefined });
       await save();
       setSensor({ progress: { ride: r.id, index, count: todo.length, share: 0 } });
       try {
@@ -351,11 +373,12 @@ export async function startPhone(sport: Sport, horse: string | null, source: Pla
   if (!may.motion) throw new Error('Dieses Gerät hat keinen Bewegungssensor.');
   listen();
   const since = Date.now(), taken = new Set(state.rides.map((r) => r.id));
-  let number = Math.floor(since / 1000);
-  while (taken.has(`iphone-${number}`)) number++;
-  const id = `iphone-${number}`;
+  const number = Math.floor(since / 1000);
+  // Zwei Handys können in derselben Sekunde beginnen.
+  let id = '';
+  do id = `iphone-${number}-${crypto.randomUUID().slice(0, 4)}`; while (taken.has(id));
   // Erst merken, dann aufnehmen: Bricht die App ab, findet sie die Datei beim nächsten Start.
-  set({ rides: [...state.rides, { id, number, pages: 0, start: since, seconds: 0, sport, horse, state: 'loading', source }] });
+  set({ rides: [...state.rides, { id, number, pages: 0, start: since, seconds: 0, sport, horse, state: 'loading', source, ...(state.account ? { rider: state.account.me.id } : {}) }] });
   await save();
   try { await startPhoneFile(rawName(id), number, sport, source); } catch (e) { set({ rides: state.rides.filter((r) => r.id !== id) }); await save(); throw e; }
   follow({ id, since, speed: null, source, place: may.place, precise: may.precise });
@@ -386,11 +409,121 @@ async function keepPhone(id: string): Promise<boolean> {
 
 /** Nach einem Neustart: Läuft die Aufnahme noch, geht es weiter; sonst wird gerettet, was da ist. */
 async function recoverPhone() {
-  const open = state.rides.filter((r) => r.source && r.state === 'loading' && !r.removed);
+  const open = state.rides.filter((r) => r.source && r.state === 'loading' && !r.remote && !r.removed);
   if (!open.length) return;
   const now = hasPhone() ? await phone.status().catch(() => null) : null;
   for (const r of open) {
     if (now?.recording && now.name === rawName(r.id)) { listen(); follow({ id: r.id, since: r.start, speed: null, source: r.source!, place: now.place, precise: now.precise }); }
     else await keepPhone(r.id);
   }
+}
+
+// ---------- Konto und Abgleich ----------
+
+const ACCOUNT = 'konto.json', SERVER = 'bascule.server';
+let server: Server | null = null;
+/** Zuletzt benutzter Server, zum Vorbelegen */
+export const lastServer = () => localStorage.getItem(SERVER)?.replace('https://', '') ?? '';
+const setAccount = (patch: Partial<Account>) => { if (state.account) set({ account: { ...state.account, ...patch } }); };
+
+async function openAccount() {
+  const t = await files.readText(ACCOUNT);
+  if (!t) return;
+  const { at, token, last, me, members, stable } = JSON.parse(t) as Login & { at: string; last?: number };
+  server = new Server(at, token);
+  set({ account: { at, me, members, stable, busy: false, left: 0, last: last ?? 0, error: null, ended: false } });
+}
+async function keepAccount(at: string, l: Login) {
+  await files.writeText(ACCOUNT, JSON.stringify({ at, ...l, last: 0 }));
+  localStorage.setItem(SERVER, at);
+  server = new Server(at, l.token);
+  set({ account: { at, me: l.me, members: l.members, stable: l.stable, busy: false, left: 0, last: 0, error: null, ended: false } });
+  // Damit Aufnahmen schon beim Reiten ankommen. Klappt es nicht, holt der Abgleich sie später nach.
+  if (hasPhone()) await phone.server({ address: at, key: l.token }).catch(console.error);
+  void syncNow();
+}
+
+export type Proof = { email: string; password: string } | 'apple';
+const proofFor = async (s: Server, p: Proof): Promise<{ body: { email: string; password: string } | { apple: AppleProof }; name: string }> => {
+  if (p !== 'apple') return { body: p, name: '' };
+  const { nonce } = await s.ask<{ nonce: string }>('/konto/nonce', {}), a = await appleProof(nonce);
+  return { body: { apple: { token: a.token, nonce } }, name: a.name };
+};
+export async function register(invite: string, name: string, p: Proof) {
+  const { server: at, code } = invitation(invite), s = new Server(at), x = await proofFor(s, p);
+  await keepAccount(at, await s.ask<Login>('/konto/anlegen', { code, name: name.trim() || x.name, ...x.body }));
+}
+export async function login(where: string, p: Proof) {
+  const at = address(where), s = new Server(at), x = await proofFor(s, p);
+  await keepAccount(at, await s.ask<Login>('/konto/anmelden', x.body));
+}
+export async function newPassword(invite: string, password: string) {
+  const { server: at, code } = invitation(invite);
+  await keepAccount(at, await new Server(at).ask<Login>('/konto/passwort', { code, password }));
+}
+/** Einladung in den Stall, oder ein neues Passwort für jemanden, der seins vergessen hat */
+export async function invite(member?: string): Promise<string> { const { code } = await server!.ask<{ code: string }>('/konto/einladen', member ? { account: member } : {}); return `${state.account!.at}/${code}`; }
+
+/** Was auf dem Gerät ist, bleibt. */
+export async function logout(how: 'leave' | 'delete' = 'leave') {
+  const s = server!;
+  if (how === 'delete') await s.ask('/konto/loeschen', {}); else await s.ask('/konto/abmelden', {}).catch(() => {});
+  server = null;
+  set({ account: null });
+  await files.remove(ACCOUNT);
+  if (hasPhone()) await phone.server({ address: '', key: '' }).catch(console.error);
+}
+
+/** Übernimmt den Stand vom Server. Erst alles im Speicher, dann auf die Platte: Dazwischen kann nichts verlorengehen. */
+async function adopt(lib: Pick<State, 'horses' | 'rides' | 'plans' | 'trainings'>, next: Shared) {
+  const before = new Map(state.rides.map((r) => [r.id, r])), gone = lib.rides.filter((r) => r.removed && before.has(r.id) && !before.get(r.id)!.removed);
+  const other = lib.rides.filter((r) => { const o = before.get(r.id); return r.state === 'ready' && o && (o.horse !== r.horse || o.sport !== r.sport || o.ground !== r.ground && JSON.stringify(o.ground) !== JSON.stringify(r.ground)); });
+  shared = next;
+  set({ horses: lib.horses, rides: lib.rides, plans: lib.plans, trainings: lib.trainings });
+  await write();
+  for (const r of gone) { await files.remove(rawName(r.id)); await files.remove(analysisName(r.id)); }
+  for (const r of other) { const a = await loadAnalysis(r.id); if (a) refreshHeadline(r.id, a); }
+  if (other.length) await write();
+}
+
+let syncing = false, again = false, soon: ReturnType<typeof setTimeout> | undefined;
+function syncSoon() { if (!server) return; if (syncing) { again = true; return; } clearTimeout(soon); soon = setTimeout(() => void syncNow(), 2000); }
+export async function syncNow() {
+  const s = server;
+  if (!s || !state.account || state.account.ended) return;
+  if (syncing) { again = true; return; }
+  syncing = true; again = false;
+  clearTimeout(soon);
+  setAccount({ busy: true });
+  const host: Host = {
+    files, lib: () => state, shared: () => shared, put: adopt, going: () => server === s,
+    about: ({ me, members, stable }) => setAccount({ me, members, stable }),
+    left: (left) => setAccount({ left }),
+    arrived: async (id) => { patchRide(id, { state: 'raw', remote: undefined }); await write(); void analysePending(); },
+  };
+  try {
+    await records(s, host);
+    // Eine Übertragung vom Sensor blieb liegen, der Ritt kam aber über ein anderes Gerät: von dort holen.
+    if (state.sensor.phase !== 'transfer') set({ rides: state.rides.map((r) => (r.state === 'loading' && !r.remote && !r.removed && r.id !== state.phone?.id && shared.base[`ride/${r.id}`]?.data ? { ...r, remote: true } : r)) });
+    await recordings(s, host);
+    if (server === s) {
+      const last = Date.now();
+      setAccount({ last, error: null });
+      const t = await files.readText(ACCOUNT);
+      if (t && server === s) await files.writeText(ACCOUNT, JSON.stringify({ ...JSON.parse(t), me: state.account!.me, members: state.account!.members, stable: state.account!.stable, last }));
+    }
+  } catch (e) {
+    if (!(e instanceof ServerError)) console.error(e);
+    if (server === s) setAccount({ error: message(e), ended: e instanceof ServerError && e.code === 401 });
+  }
+  syncing = false;
+  if (server === s) setAccount({ busy: false });
+  if (again || server !== s) syncSoon();
+}
+/** Solange die App offen ist, jede Minute und sobald sie wieder nach vorn kommt */
+function keepSyncing() {
+  void syncNow();
+  setInterval(() => { if (!document.hidden) void syncNow(); }, 60_000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void syncNow(); });
+  addEventListener('online', () => void syncNow());
 }

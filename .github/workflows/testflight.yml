@@ -33,6 +33,13 @@ jobs:
           -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Bascule.xcarchive"
           CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO archive
         working-directory: app/ios/App
+      # Ohne Signatur gehen die Berechtigungen (Anmelden mit Apple) verloren. Die Behelfssignatur trägt sie bis zum Hochladen, dort wird richtig signiert.
+      - run: |
+          app="$RUNNER_TEMP/Bascule.xcarchive/Products/Applications/App.app"
+          codesign --force --deep --sign - "$app"
+          codesign --force --sign - --entitlements App/App.entitlements "$app"
+          codesign -d --entitlements - "$app" | grep -q applesignin
+        working-directory: app/ios/App
       # tar behält Rechte und Verknüpfungen, die das Hochladen einzelner Dateien verliert
       - run: tar -czf Bascule.tar.gz -C "$RUNNER_TEMP" Bascule.xcarchive
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -52,6 +59,17 @@ jobs:
         with:
           name: archiv
       - run: tar -xzf Bascule.tar.gz
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: repo
+          sparse-checkout: .github
+      - name: Anmelden mit Apple für die App-Kennung einschalten, falls noch nicht geschehen
+        run: node repo/.github/apple-anmelden.mjs
+        env:
+          KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       - name: Signieren und hochladen
         env:
           TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -77,3 +95,5 @@ jobs:
             -exportOptionsPlist "$options" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates -authenticationKeyPath "$key" \
             -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+          # Fehlt die Berechtigung, ließe sich niemand mit Apple anmelden. Lieber hier auffallen als auf dem iPhone.
+          for f in "$RUNNER_TEMP/export"/*.plist; do echo "$(basename "$f"): $(plutil -convert xml1 -o - "$f" | grep -c applesignin || true)"; done

@@ -22,7 +22,7 @@ jobs:
         working-directory: app/ios
       - run: swiftc App/App/RideWriter.swift handy-pruefen.swift -parse-as-library -o "$RUNNER_TEMP/handy" && "$RUNNER_TEMP/handy" "$RUNNER_TEMP/handy.bsc" && node handy-pruefen.mjs "$RUNNER_TEMP/handy.bsc"
         working-directory: app/ios
-      - run: node --test server/server.test.mjs
+      - run: node --test server/*.test.mjs
       - run: swiftc App/App/Sender.swift sender-pruefen.swift -parse-as-library -o "$RUNNER_TEMP/sender" && node sender-pruefen.mjs "$RUNNER_TEMP/sender"
         working-directory: app/ios
       - run: npm ci

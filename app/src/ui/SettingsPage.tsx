@@ -3,11 +3,11 @@ import { buzz, buzzes, setBuzzes, setTalk, setVoice, speak, talk, voiceId, voice
 import { choose, good, type Voice } from '../training/voices.ts';
 import { watchStatus } from '../training/watch.ts';
 import { Segments } from './parts.tsx';
-import { ServerSettings } from './ServerSettings.tsx';
+import { LockSettings } from './Gate.tsx';
 import { setTheme, theme } from './theme.ts';
 
 /** Reiter unter „Mehr“ */
-export const MoreTabs = ({ now }: { now: string }) => <nav className="tabs more" aria-label="Mehr">{[['sicherung', 'Sicherung'], ['einstellungen', 'Einstellungen']].map(([id, t]) => <a key={id} href={`#/${id}`} aria-current={id === now ? 'page' : undefined}>{t}</a>)}</nav>;
+export const MoreTabs = ({ now }: { now: string }) => <nav className="tabs more" aria-label="Mehr">{[['konto', 'Konto'], ['sicherung', 'Sicherung'], ['einstellungen', 'Einstellungen']].map(([id, t]) => <a key={id} href={`#/${id}`} aria-current={id === now ? 'page' : undefined}>{t}</a>)}</nav>;
 
 export function SettingsPage() {
   const [look, setLook] = useState(theme), [say, setSay] = useState(talk), [vibrate, setVibrate] = useState(buzzes), [silent, setSilent] = useState(false), [watch, setWatch] = useState<Awaited<ReturnType<typeof watchStatus>>>(null);
@@ -17,8 +17,7 @@ export function SettingsPage() {
   useEffect(() => { const look = () => { if (!document.hidden) void voices().then(setAll); }; look(); document.addEventListener('visibilitychange', look); return () => document.removeEventListener('visibilitychange', look); }, []);
   return <main className="wide"><MoreTabs now="einstellungen" /><h1 className="hidden">Einstellungen</h1><div className="halves">
     <section className="section stack" style={{ paddingTop: 6 }}><h2>Aussehen</h2>
-      <Segments label="Aussehen" options={[['auto', 'Wie das Gerät'], ['light', 'Hell'], ['dark', 'Dunkel']]} value={look} onPick={(v) => { setTheme(v); setLook(v); }} /></section>
-    <ServerSettings />
+      <Segments label="Aussehen" options={[['auto', 'Wie das Gerät'], ['light', 'Hell'], ['dark', 'Dunkel']]} value={look} onPick={(v) => { setTheme(v); setLook(v); }} /><LockSettings /></section>
     <section className="section stack"><h2>Training</h2>
       <Segments label="Ansagen" options={[['all', 'Alle Ansagen'], ['changes', 'Nur Wechsel'], ['off', 'Stumm']]} value={say} onPick={(v) => { setTalk(v); setSay(v); }} />
       <label className="check"><input type="checkbox" checked={vibrate} onChange={(e) => { setBuzzes(e.target.checked); setVibrate(e.target.checked); }} />Vibrieren</label>

@@ -1,6 +1,6 @@
 # App
 
-React, TypeScript, Capacitor. Alles bleibt auf dem Gerät, kein Konto, kein Server.
+React, TypeScript, Capacitor. Läuft ganz auf dem Gerät. Ein Konto auf dem eigenen Server (`docs/SERVER.md`) gleicht alle Geräte ab.
 
 | | |
 |---|---|
@@ -78,3 +78,11 @@ schreibt dasselbe Format wie der Sensor, daher läuft die ganze Auswertung unver
 - Schwellen für „als üblich“ sind Annahmen (`MARGIN` in `insight.ts`).
 - **Aufnahme mit dem iPhone:** Datei und Auswertung sind geprüft, aber nur mit künstlichen Ritten. Die Grenze zwischen
   Leichttraben und Galopp am Reiter (`risingMaxHz` in `auswertung/src/gait.ts`) ist eine Annahme. Android fehlt noch.
+
+## Konto, Abgleich, Aufräumen
+
+- `src/sync/merge.ts` führt zusammen (reine Rechnung), `sync.ts` ist ein Durchgang, `server.ts` das Gespräch mit `server/`.
+  Der gemeinsame Stand liegt mit in `bibliothek.json`, die Anmeldung in `konto.json`.
+- Anmelden mit Apple und die Sperre mit Face ID: `ios/App/App/ApplePlugin.swift`. Im Simulator und im Browser nur nachgebaut.
+- Archivierte Ritte verschwinden aus den Listen, zählen für Entwicklung und Vergleich aber weiter.
+- Geprüft mit `test/sync.test.ts`, `node e2e/konto.mjs` (zwei Geräte, echter Server) und `node e2e/ordnen.mjs`.

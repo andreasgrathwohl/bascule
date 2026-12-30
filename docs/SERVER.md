@@ -1,26 +1,38 @@
 # Eigener Server
 
-Das iPhone schickt eine Aufnahme schon beim Reiten an einen kleinen Empfänger (`server/`), alle fünf Sekunden ein Stück.
-Er speichert nur. Ohne Netz geht nichts verloren: Das Original bleibt auf dem iPhone, der Rest wird nachgereicht.
-Der Empfänger bekommt auch, **wo** geritten wurde. Deshalb zwei Schlüssel: Der im iPhone kann nur senden, nicht lesen.
+Ein kleiner Container (`server/`) für Konten, den Abgleich zwischen allen Geräten und die Aufzeichnungen.
+Die App funktioniert auch ohne ihn. Ohne Netz geht nichts verloren, es wird später nachgeholt.
 
 ## Starten
 
 **Dockhand:** Stack aus Git, Repo `bascule`, Branch `main`, Compose path `server/compose.yaml`, Context directory `.`
 **Oder auf dem Server:** im Repo `docker compose -f server/compose.yaml up -d --build`
 
-Der Container `bascule` hat keinen Port nach außen, er hängt im Netz des Tunnels (`dockhand_default`, sonst `TUNNEL_NETZ` setzen).
-Dann bei Cloudflare unter Zero Trust, Networks, Tunnels den Tunnel des Servers öffnen und einen Public Hostname anlegen:
-Service `http://bascule:8080`. **Keine Access-Anmeldung davor**, sonst kommt die App nicht durch; es schützen die Schlüssel.
+Umgebung des Stacks: `ADRESSE` = Adresse, unter der die App ihn erreicht (`https://…`), `TUNNEL_NETZ`, falls das Netz des Tunnels
+nicht `dockhand_default` heißt. Der Container `bascule` hat keinen Port nach außen. Bei Cloudflare unter Zero Trust, Networks, Tunnels
+einen Public Hostname mit Service `http://bascule:8080` anlegen. **Keine Access-Anmeldung davor**, sonst kommt die App nicht durch.
 
-Beim Start stehen beide Schlüssel im Protokoll (`docker logs bascule`). Sie bleiben gleich, solange das Volume `ritte` bleibt.
-Neue Schlüssel: `schluessel.json` im Volume löschen und neu starten.
+## Das erste Konto
 
-## In der App
+Solange es kein Konto gibt, steht im Protokoll (`docker logs bascule`) eine Einladung wie `https://mein.server.de/ABCDE-FGHJK`.
+In der App unter Mehr, Konto, Registrieren eintragen und mit Apple oder E-Mail und Passwort anmelden. Sie gilt einmal.
+Alle weiteren lädt man in der App ein („Jemanden einladen“). Ohne Einladung kann sich niemand registrieren.
 
-Mehr, Einstellungen, „Eigener Server“: Adresse und Schlüssel zum Senden. „Prüfen und speichern“ sagt gleich, ob es klappt.
+**Passwort vergessen:** Jemand anders im Stall erzeugt unter Mehr, Konto einen Code. Der Server verschickt keine E-Mails und prüft Adressen nicht.
+**Android:** Anmelden mit Apple gibt es dort nicht, nur E-Mail und Passwort.
 
-## Auslesen
+## Was geteilt wird
 
-Mit dem Schlüssel zum Lesen als `Authorization: Bearer …`: `GET /ritte` nennt alle Ritte, `GET /ritt/<Kennung>` liefert die Aufnahme,
-`?ab=<Byte>` nur das Neue. Prüfen dann mit `auswertung/ritt.mjs`, auch bei einem Ritt, der noch läuft.
+Alle Konten eines Servers sind ein Stall: dieselben Pferde, Ereignisse, Ritte, Pläne und Trainings, samt Ort. Jeder darf alles ändern und löschen.
+Ändern zwei dasselbe, werden die Änderungen Feld für Feld zusammengeführt; beim selben Feld gilt, was zuerst auf dem Server war.
+Gelöscht heißt überall gelöscht, auch die Aufzeichnung. Auswertungen rechnet jedes Gerät selbst. Beispielritte bleiben auf dem Gerät.
+
+## Sicherung
+
+Alles liegt im Volume `ritte`: `bascule.db` (Konten und Stand), `*.bsc` (Aufzeichnungen), `schluessel.json`. Dieses Volume sichern.
+Nach dem Einspielen einer älteren Sicherung gleicht jedes Gerät von selbst neu ab.
+
+## Prüfen von Ritten ohne Konto
+
+Der Schlüssel `lesen` aus dem Protokoll darf als `Authorization: Bearer …` nur Aufzeichnungen lesen: `GET /ritte`, `GET /ritt/<Kennung>?ab=<Byte>`.
+Auswerten mit `auswertung/ritt.mjs`. Neue Schlüssel: `schluessel.json` löschen und neu starten.

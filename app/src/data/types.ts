@@ -31,14 +31,20 @@ export interface Ride {
   example?: boolean;
   /** Vom iPhone statt vom Sensor aufgenommen, und wo es steckte. Verglichen wird nur Gleiches mit Gleichem. */
   source?: Place;
+  /** Konto auf dem eigenen Server: wer geritten ist */
+  rider?: string;
+  /** Vom Server gemeldet, die Aufzeichnung ist noch nicht hier. Nur bei loading */
+  remote?: boolean;
   version?: number;
   metrics?: Metrics;
   headline?: string;
   /** Fürs Muster in der Liste: Gangart (0 bis 3) und Stärke je Abschnitt */
   pattern?: [number, number][];
   ground?: Ground;
+  /** Weggeräumt: steht nur noch im Archiv, zählt für Verlauf und Vergleich weiter */
+  archived?: boolean;
   /** Gelöscht, aber gemerkt: Der Sensor bietet ihn sonst wieder an */
   removed?: boolean;
 }
 
-export interface Library { format: 1; horses: Horse[]; rides: Ride[]; plans?: Plan[]; trainings?: Training[] }
+export interface Library { format: 1; horses: Horse[]; rides: Ride[]; plans?: Plan[]; trainings?: Training[]; /** Gemeinsamer Stand mit dem Server */ shared?: { stable: string; since: number; base: Record<string, { rev: number; data: Record<string, unknown> | null }> } }

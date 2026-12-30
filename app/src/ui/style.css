@@ -1,6 +1,6 @@
 :root {
   --ink: #101b38; --muted: #526079; --line: #cbd4e2; --ground: #eef2f8; --paper: #fff; --rail: #dce4f0;
-  --walk: #7389ae; --stand: #a9b6ca; --trot: #2f6bdb; --canter: #182c6b; --pace: #2350a3; --mark: #c93c0a; --mark-text: #b53508; --usual: #d3dff4; --usual-edge: #6f86b3; --link: #1f4fb0; --danger: #a3142e;
+  --walk: #7389ae; --stand: #a9b6ca; --trot: #2f6bdb; --canter: #182c6b; --pace: #2350a3; --mark: #c93c0a; --mark-text: #b53508; --usual: #d3dff4; --usual-edge: #6f86b3; --link: #1f4fb0; --danger: #a3142e; --danger-text: #a3142e;
   --on-ink: #c9d4ee; --ink-rail: #2b3f78; --glow: #8fb4ff;
   --fill: #101b38; --on-fill: #fff; --card: #101b38; --field: #8593ad;
   --live-walk: #a9c0e6; --live-stand: #a9b6ca; --live-fg: #101b38;
@@ -9,7 +9,7 @@
 /* Dunkel: Im Diagramm ist schneller jetzt heller statt dunkler, sonst verschwände der Galopp. */
 :root[data-theme='dark'] {
   --ink: #edf2ff; --muted: #a6b3cd; --line: #2c3958; --ground: #0b1122; --paper: #151e35; --rail: #202c4a;
-  --walk: #6883b8; --stand: #465473; --trot: #6d9ffa; --canter: #c6d7ff; --pace: #9bbcfd; --mark: #ff8552; --mark-text: #ff9c70; --usual: #24345c; --usual-edge: #6780b8; --link: #9dbdff; --danger: #b3203c;
+  --walk: #6883b8; --stand: #465473; --trot: #6d9ffa; --canter: #c6d7ff; --pace: #9bbcfd; --mark: #ff8552; --mark-text: #ff9c70; --usual: #24345c; --usual-edge: #6780b8; --link: #9dbdff; --danger: #b3203c; --danger-text: #ff97a2;
   --fill: #dfe8ff; --on-fill: #0f1a36; --card: #223363; --field: #64759a;
   --live-walk: #2f4470; --live-stand: #1b253f; --live-fg: #fff;
   color-scheme: dark;
@@ -78,7 +78,7 @@ main.dragged { position: relative; z-index: 1; background: var(--ground); box-sh
 .legend i { width: 10px; height: 10px; border-radius: 3px; }
 
 input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: var(--fill); }
-input[type='text'], input[type='date'], select { width: 100%; color: var(--ink); min-height: 48px; border: 1px solid var(--field); border-radius: 12px; background: var(--paper); padding: 0 14px; font-size: 1rem; }
+input[type='text'], input[type='email'], input[type='password'], input[type='date'], select { width: 100%; color: var(--ink); min-height: 48px; border: 1px solid var(--field); border-radius: 12px; background: var(--paper); padding: 0 14px; font-size: 1rem; }
 
 .hands { display: grid; grid-template-columns: minmax(0, 1fr) 4.6rem minmax(0, 1fr); align-items: center; min-height: 44px; }
 .hands > span { display: flex; align-items: center; gap: 8px; }
@@ -354,3 +354,24 @@ div.pieces { min-height: 28px; }
 .against .clear { font-weight: 780; }
 .legend .dashed { width: 18px; height: 0; border-top: 3px dashed var(--mark); border-radius: 0; background: none; }
 @media (min-width: 760px) { .versus { grid-template-columns: 1fr 1fr; } }
+.entry { max-width: 520px; }
+.entry form { padding: 0; }
+.button.apple { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ink); color: var(--paper); }
+.or { text-align: center; }
+.member { min-height: 52px; border-top: 1px solid var(--field); }
+.member:first-child { border-top: 0; }
+.code { font-weight: 700; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.gate { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 20px; }
+.list-head { gap: 16px; }
+.list-head h2 { flex: 1; }
+.ride-row.picking { display: flex; align-items: center; gap: 14px; }
+.ride-row.picking input { width: 24px; height: 24px; flex: none; accent-color: var(--fill); }
+.ride-row.picking > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.pick-bar { position: fixed; inset: auto 0 0; z-index: 5; display: flex; justify-content: space-around; background: var(--paper); border-top: 1px solid var(--line); padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+.pane .pick-bar { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding-bottom: 12px; }
+.link.risky { color: var(--danger-text); }
+.link:disabled { opacity: .45; }
+.choices, .pair-buttons { display: grid; gap: 10px; }
+.pair-buttons { grid-template-columns: 1fr 1fr; }
+.pane .picking .row { flex-wrap: wrap; gap: 0 8px; }
+.pane .list-head { justify-content: space-between; }

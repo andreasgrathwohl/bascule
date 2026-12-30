@@ -64,5 +64,6 @@ class BridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(WatchPlugin())
         bridge?.registerPluginInstance(PhonePlugin())
+        bridge?.registerPluginInstance(ApplePlugin())
     }
 }

@@ -1,0 +1,26 @@
+# Nimmt jemanden aus dem eigenen Apple-Entwicklerteam als internen Tester auf. Start nur von Hand, nur von main.
+name: Tester aufnehmen
+on:
+  workflow_dispatch:
+    inputs:
+      wer:
+        description: Prüfwert aus .github/tester.mjs, NIE die Adresse (das Protokoll ist öffentlich)
+        required: true
+permissions:
+  contents: read
+jobs:
+  aufnehmen:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: testflight
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node .github/tester.mjs
+        env:
+          WER: ${{ inputs.wer }}
+          KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}

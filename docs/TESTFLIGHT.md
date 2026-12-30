@@ -46,6 +46,9 @@ Der Schlüssel (`ASC_KEY_P8`) muss ein Secret sein. Er darf alles im Apple-Konto
 Ein Bau läuft nach 90 Tagen ab, dann genügt ein neuer. Weitere Tester brauchen einen Zugang in
 App Store Connect: Die Fassungen sind nur für interne Tester (`testFlightInternalTestingOnly`).
 
+**Tester aus dem eigenen Team aufnehmen:** `node .github/tester.mjs prüfwert <Adresse>`, dann den Ablauf „Tester aufnehmen“ mit
+diesem Prüfwert starten. Die Adresse selbst nie eintragen, Protokolle sind öffentlich.
+
 ## Wenn es klemmt
 
 - **„not acquired by Runner“:** GitHub hatte keinen freien Mac. „Re-run failed jobs“.

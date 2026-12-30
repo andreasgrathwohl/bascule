@@ -13,7 +13,7 @@ const token = `${head}.${sign('sha256', Buffer.from(head), { key: createPrivateK
 async function api(path, body) {
   const r = await fetch(path.startsWith('https://') ? path : `https://api.appstoreconnect.apple.com/v1/${path}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const t = await r.text(), j = t ? JSON.parse(t) : {};
-  if (!r.ok) throw new Error(`Apple ${r.status}: ${(j.errors ?? []).map((e) => `${e.code}, ${e.title}`).join('; ')}`);
+  if (!r.ok) throw new Error(`Apple ${r.status}: ${(j.errors ?? []).map((e) => `${e.code}, ${e.title} ${e.detail ?? ''}`.replace(/\S+@\S+/g, '(Adresse)')).join('; ')}`);
   return j;
 }
 async function all(path) { const out = []; for (let j = await api(path); ; j = await api(j.links.next)) { out.push(...j.data); if (!j.links?.next) return out; } }
@@ -28,6 +28,10 @@ if (users.length !== 1) throw new Error(users.length ? 'Mehrere passen. Bitte di
 if (groups.length !== 1) throw new Error('Es gibt nicht genau eine interne Gruppe. Es wurde nichts geändert.');
 const [user] = users, [group] = groups, mail = user.attributes.username.toLowerCase(), inGroup = async () => (await all(`betaGroups/${group.id}/betaTesters?limit=200`)).some((t) => t.attributes.email?.toLowerCase() === mail);
 if (await inGroup()) { console.log('Ist schon Tester von Bascule.'); process.exit(0); }
-await api('betaTesters', { data: { type: 'betaTesters', attributes: { email: user.attributes.username, firstName: user.attributes.firstName, lastName: user.attributes.lastName }, relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } } } });
+// Wer schon andere Apps testet, hat einen Eintrag: den verwenden. Apple lehnt einen zweiten ab.
+const known = testers.concat(await all(`betaTesters?filter[email]=${encodeURIComponent(user.attributes.username)}&limit=200`)).filter((t) => t.attributes.email?.toLowerCase() === mail);
+console.log(`Schon Tester anderer Apps: ${known.length > 0}, sieht alle Apps: ${user.attributes.allAppsVisible}`);
+if (known.length) await api(`betaGroups/${group.id}/relationships/betaTesters`, { data: [{ type: 'betaTesters', id: known[0].id }] });
+else await api('betaTesters', { data: { type: 'betaTesters', attributes: { email: user.attributes.username, firstName: user.attributes.firstName, lastName: user.attributes.lastName }, relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } } } });
 if (!(await inGroup())) throw new Error('Apple hat zugestimmt, der Eintrag fehlt aber noch.');
 console.log(`Aufgenommen. Bekommt alle Builds von selbst: ${group.attributes.hasAccessToAllBuilds}`);

@@ -24,6 +24,8 @@
 		B93A3183C966DBA68B013764 /* BasculeWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A98E17D3E311141C33B40B70 /* BasculeWatchApp.swift */; };
 		BA5C01E0000000000000A002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BA5C01E0000000000000A001 /* PrivacyInfo.xcprivacy */; };
 		F80CFB8FCD77354BB42283F6 /* WatchPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */; };
+		A1C0DE000000000000000003 /* PhonePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000004 /* PhonePlugin.swift */; };
+		A1C0DE000000000000000001 /* RideWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000002 /* RideWriter.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -69,6 +71,8 @@
 		A98E17D3E311141C33B40B70 /* BasculeWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BasculeWatchApp.swift; sourceTree = "<group>"; };
 		BA5C01E0000000000000A001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchPlugin.swift; sourceTree = "<group>"; };
+		A1C0DE000000000000000004 /* PhonePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhonePlugin.swift; sourceTree = "<group>"; };
+		A1C0DE000000000000000002 /* RideWriter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RideWriter.swift; sourceTree = "<group>"; };
 		F071C36F3A4E3A17E9DDDBEA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -137,6 +141,8 @@
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 				C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */,
+				A1C0DE000000000000000004 /* PhonePlugin.swift */,
+				A1C0DE000000000000000002 /* RideWriter.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -265,6 +271,8 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				F80CFB8FCD77354BB42283F6 /* WatchPlugin.swift in Sources */,
+				A1C0DE000000000000000003 /* PhonePlugin.swift in Sources */,
+				A1C0DE000000000000000001 /* RideWriter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,7 +312,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bascule.pferd.watchkitapp;
 				PRODUCT_NAME = BasculeWatch;
 				SDKROOT = watchos;
@@ -330,7 +338,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bascule.pferd.watchkitapp;
 				PRODUCT_NAME = BasculeWatch;
 				SDKROOT = watchos;
@@ -462,7 +470,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = app.bascule.pferd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -484,7 +492,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = app.bascule.pferd;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

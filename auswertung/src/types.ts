@@ -1,6 +1,8 @@
 export type Gait = 'stand' | 'walk' | 'trot' | 'canter';
 export type Hand = 'left' | 'right' | 'straight';
 
+export type Place = 'saddle' | 'rider';
+
 /** Rohdaten eines Ritts. Proben sind nummeriert, Lücken bleiben Lücken. */
 export interface RawRide {
   /** Proben je Sekunde */
@@ -16,6 +18,8 @@ export interface RawRide {
   speed?: { t: number; v: number }[];
   /** GPS-Punkte, t wie bei speed */
   track?: TrackPoint[];
+  /** Vom Handy statt vom Sensor. rider: am Körper des Reiters, misst also ihn und nicht den Rumpf des Pferds */
+  phone?: Place;
   /** Früher gelernte Seite des Pferds, siehe Analysis.leadReference */
   leadReference?: LeadReference;
 }

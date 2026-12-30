@@ -6,6 +6,8 @@ import type { Course, CourseJump, Gait, Jump, RawRide, Slope, Span, Stride, Stre
 export const COURSE_LIMITS = {
   /** Punkte, deren Ort oder Tempo schlechter ist, zählen nicht */
   placeM: 15, accuracyMs: 0.8,
+  /** Das GPS im Handy ist gröber und liefert einen Punkt je Sekunde */
+  phoneMs: 1.5,
   /** Kürzere Aussetzer werden überbrückt */
   bridgeS: 4,
   /** Darunter steht das Pferd, das GPS zittert nur */
@@ -64,7 +66,7 @@ function heights(track: TrackPoint[], n: number): (number | null)[] {
 }
 
 export function measureCourse(raw: RawRide, duration: number, gaits: Span<Gait>[], strides: Stride[], jumps: Jump[]): Course | null {
-  const track = (raw.track ?? []).filter((p) => p.hAcc <= L.placeM && p.sAcc <= L.accuracyMs), n = Math.ceil(duration);
+  const track = (raw.track ?? []).filter((p) => p.hAcc <= L.placeM && p.sAcc <= (raw.phone ? L.phoneMs : L.accuracyMs)), n = Math.ceil(duration);
   const v = seconds(track, n, (p) => p.v).map((x) => (x !== null && x < L.stand ? 0 : x)), covered = v.filter((x) => x !== null).length;
   if (covered < 30) return null;
   const x = seconds(track, n, (p) => p.east), y = seconds(track, n, (p) => p.north), z = heights(track, n);

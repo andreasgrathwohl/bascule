@@ -61,5 +61,8 @@ class WatchPlugin: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
 }
 
 class BridgeViewController: CAPBridgeViewController {
-    override func capacitorDidLoad() { bridge?.registerPluginInstance(WatchPlugin()) }
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(WatchPlugin())
+        bridge?.registerPluginInstance(PhonePlugin())
+    }
 }

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { analyse } from '../../auswertung/src/analyse.ts';
+import { rides, toRaw } from '../../auswertung/src/recording.ts';
+const near = (a, b, t, w) => assert.ok(Math.abs(a - b) <= t, `${w}: ${a} statt ${b}`);
+const buf = new Uint8Array(readFileSync(process.argv[2])), all = rides(buf), r = all[0], raw = toRaw(r), a = analyse(raw);
+assert.deepEqual([all.length, r.id, r.pages * 2048, r.missingPages, r.meta.role, r.meta.sport, r.meta.firmware, r.phone[0].unixMs], [1, 1_798_000_000, buf.length, 0, 16, 3, 'iPhone', 1_798_000_000_000]);
+near(raw.rate, 240, 0.01, 'Rate'); near(a.duration, 120, 0.1, 'Dauer'); near(a.missing, 3, 0.1, 'Lücke');
+near(a.table.trot.left, 117, 5, 'Trab links'); near(a.rhythm.trot.perMinute, 78, 0.5, 'Takt'); near(a.course.v[20], 216, 1, 'Tempo'); near(a.course.x[100] - a.course.x[10], 90 * 3.6, 3, 'Weg'); near(a.course.up, 24, 3, 'Höhenmeter');
+console.log('ok, Aufnahme mit dem iPhone');

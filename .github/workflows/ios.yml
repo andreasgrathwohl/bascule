@@ -20,6 +20,8 @@ jobs:
       - run: xcodebuild -version
       - run: swiftc App/BasculeWatch/Plan.swift uhr-pruefen.swift -parse-as-library -o "$RUNNER_TEMP/uhr" && "$RUNNER_TEMP/uhr"
         working-directory: app/ios
+      - run: swiftc App/App/RideWriter.swift handy-pruefen.swift -parse-as-library -o "$RUNNER_TEMP/handy" && "$RUNNER_TEMP/handy" "$RUNNER_TEMP/handy.bsc" && node handy-pruefen.mjs "$RUNNER_TEMP/handy.bsc"
+        working-directory: app/ios
       - run: npm ci
         working-directory: app
       - run: npm run build && npx cap sync ios
@@ -33,4 +35,3 @@ jobs:
         with:
           name: bascule-iphone-simulator
           path: app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
-  # Die Apple-Watch-App ist noch nicht fest im Projekt. Dieser Auftrag baut sie probeweise ein.

@@ -4,7 +4,7 @@ import { classify, HOP, joinFrames, WINDOW, type Frame } from './gait.ts';
 import { findHands } from './hand.ts';
 import { findJumps } from './jump.ts';
 import { FS, prepare } from './signal.ts';
-import type { Gait, Hand, RawRide } from './types.ts';
+import type { Gait, Hand, Place, RawRide } from './types.ts';
 
 const KEEP = 12 * FS;
 /** So weit hinten ist das Mittel über ±2 s vollständig */
@@ -35,7 +35,8 @@ export class LiveRide {
   private valid = new Uint8Array(FS * 600);
   private done = 0;
   private jumps: LiveView['jumps'] = [];
-  constructor(rate = 480) { this.rate = rate; }
+  private place?: Place;
+  constructor(rate = 480, place?: Place) { this.rate = rate; this.place = place; }
 
   /** first = Probennummer des ersten Mittelwerts, step = Proben je Mittelwert, values: je sechs Zahlen in g und Grad/s */
   add(first: number, step: number, values: number[][]) {
@@ -68,8 +69,9 @@ export class LiveRide {
     part.forEach((v, i) => { if (v.length) { index.push(i); acc.push(v[0], v[1], v[2]); gyro.push(v[3], v[4], v[5]); } });
     if (part.length < WINDOW || !index.length || index[index.length - 1] < part.length - FS) { this.frames.push({ gait: null, hz: 0 }); this.settle(null, start); return; }
     const raw: RawRide = { rate: FS, index: Uint32Array.from(index), acc: Float32Array.from(acc), gyro: Float32Array.from(gyro) }, s = prepare(raw);
-    this.frames.push(s.n >= WINDOW ? classify(s, s.n - WINDOW) : { gait: null, hz: 0 });
+    this.frames.push(s.n >= WINDOW ? classify(s, s.n - WINDOW, this.place) : { gait: null, hz: 0 });
     this.settle(s, start);
+    if (this.place === 'rider') return;
     // Ein Sprung zählt erst, wenn die Landung und der Galopp danach zu sehen waren.
     const shift = start / FS, gaits = joinFrames(this.frames.slice(-2 * Math.ceil(KEEP / FS)), 0), begin = Math.max(0, this.frames.length - 2 * Math.ceil(KEEP / FS)) / 2;
     const near = gaits.map((g, i) => ({ value: g.value, from: i ? g.from + begin - shift : Math.min(0, begin - shift), to: i === gaits.length - 1 ? s.n / FS : g.to + begin - shift }));

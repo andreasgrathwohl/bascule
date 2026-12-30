@@ -1,5 +1,5 @@
 import { FS, power, type Signal } from './signal.ts';
-import type { Gait, Span } from './types.ts';
+import type { Gait, Place, Span } from './types.ts';
 
 /** Grenzwerte. Annahmen, bis Ritte mit Video vorliegen (APP.md §8). */
 export const GAIT_LIMITS = {
@@ -8,13 +8,15 @@ export const GAIT_LIMITS = {
   walkMaxHz: 2.4,   // schneller ist auch flacher Trab kein Schritt
   canterMaxHz: 2.3, // Galopp: ein Stoß je Sprung, höchstens so schnell
   minSpanS: 2,
+  /** Handy am Reiter: Leichttraben hebt ihn einmal je ganzem Trabtritt (1,2 bis 1,45 Hz), Galopp ist schneller */
+  risingMaxHz: 1.48,
 };
 
 export const WINDOW = 4 * FS, HOP = FS / 2;
 
 export interface Frame { gait: Gait | null; hz: number }
 
-export function classify(s: Signal, from: number): Frame {
+export function classify(s: Signal, from: number, place?: Place): Frame {
   const to = from + WINDOW;
   let ok = 0, sum = 0, sum2 = 0;
   for (let i = from; i < to; i++) if (s.valid[i]) { ok++; sum += s.up[i]; sum2 += s.up[i] ** 2; }
@@ -29,6 +31,7 @@ export function classify(s: Signal, from: number): Frame {
   }
   if (rms < GAIT_LIMITS.walkG && hz < GAIT_LIMITS.walkMaxHz) return { gait: 'walk', hz };
   if (hz > GAIT_LIMITS.canterMaxHz) return { gait: 'trot', hz };
+  if (place === 'rider') return hz < GAIT_LIMITS.risingMaxHz ? { gait: 'trot', hz: 2 * hz } : { gait: 'canter', hz };
   // Passage und Piaffe stoßen so langsam wie Galopp. Der Unterschied: Im
   // Trab wiegt der Rumpf je Diagonale einmal, also halb so schnell wie er
   // stößt; im Galopp nickt er im selben Takt.
@@ -36,9 +39,9 @@ export function classify(s: Signal, from: number): Frame {
   return { gait: tilt(hz / 2) > tilt(hz) ? 'trot' : 'canter', hz };
 }
 
-export function findGaits(s: Signal): Span<Gait>[] {
+export function findGaits(s: Signal, place?: Place): Span<Gait>[] {
   const frames: Frame[] = [];
-  for (let from = 0; from + WINDOW <= s.n; from += HOP) frames.push(classify(s, from));
+  for (let from = 0; from + WINDOW <= s.n; from += HOP) frames.push(classify(s, from, place));
   return joinFrames(frames, s.n);
 }
 

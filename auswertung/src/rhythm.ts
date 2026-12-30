@@ -1,5 +1,5 @@
-import { FS, dominant, smooth, type Signal } from './signal.ts';
-import type { Gait, Jump, Rhythm, Span, Stride } from './types.ts';
+import { FS, dominant, power, smooth, type Signal } from './signal.ts';
+import type { Gait, Jump, Place, Rhythm, Span, Stride } from './types.ts';
 
 export const RHYTHM_LIMITS = {
   /** Weiter weg vom eigenen Takt gilt als Taktverlust */
@@ -34,7 +34,7 @@ function beats(x: Float64Array, s: Signal, from: number, to: number, period: num
   return out;
 }
 
-export function findStrides(s: Signal, gaits: Span<Gait>[], jumps: Jump[]): Stride[] {
+export function findStrides(s: Signal, gaits: Span<Gait>[], jumps: Jump[], place?: Place): Stride[] {
   const strides: Stride[] = [];
   for (const g of gaits) {
     if (g.value === 'stand') continue;
@@ -44,7 +44,11 @@ export function findStrides(s: Signal, gaits: Span<Gait>[], jumps: Jump[]): Stri
     // Takt des ganzen Abschnitts, höchstens 20 s aus der Mitte.
     const mid = (from + to) >> 1, half = Math.min(10 * FS, (to - from) >> 1);
     const [a, b] = g.value === 'canter' ? [1.1, 2.4] : g.value === 'trot' ? [1.5, 3.6] : [1.1, 2.4];
-    const hz = dominant(s.up, mid - half, mid + half, a, b);
+    let hz = dominant(s.up, mid - half, mid + half, a, b), rising = false;
+    if (place === 'rider' && g.value === 'trot') {
+      const slowHz = dominant(s.up, mid - half, mid + half, 1.1, 1.5);
+      if (power(s.up, mid - half, mid + half, slowHz) > power(s.up, mid - half, mid + half, hz)) { hz = slowHz; rising = true; }
+    }
     // Zweimal über ein Drittel des Takts glätten lässt nur die Grundschwingung stehen.
     const w = Math.max(1, Math.round(FS / hz / 6));
     const slow = smooth(s.up, s.valid, Math.round(FS / hz));
@@ -53,16 +57,16 @@ export function findStrides(s: Signal, gaits: Span<Gait>[], jumps: Jump[]): Stri
     const t = beats(x, s, from, to, 1 / hz);
     // Ein ganzer Schritt oder Trabtritt hat zwei Stöße, ein Galoppsprung einen.
     // Über beide gemessen fällt ungleiches Auffußen links/rechts heraus.
-    const step = g.value === 'canter' ? 1 : 2, own: Stride[] = [];
+    const step = g.value === 'canter' || rising ? 1 : 2, beatsIn = rising ? 2 : step, own: Stride[] = [];
     for (let i = 0; i + step < t.length; i += 1) {
       const d = t[i + step] - t[i];
       // Absprung, Flug und Landung sind kein Galoppsprung und kein Taktfehler.
       if (jumps.some((j) => t[i] < j.landing + JUMP_MARGIN_S && t[i + step] > j.takeoff - JUMP_MARGIN_S)) continue;
-      if (Number.isFinite(d) && !t.slice(i, i + step).some(Number.isNaN) && d < (1.8 * step) / hz) own.push({ t: t[i], duration: d / step, gait: g.value, deviation: null });
+      if (Number.isFinite(d) && !t.slice(i, i + step).some(Number.isNaN) && d < (1.8 * step) / hz) own.push({ t: t[i], duration: d / beatsIn, gait: g.value, deviation: null });
     }
     const apart = RHYTHM_LIMITS.apartS;
     own.forEach((q, i) => {
-      const end = q.t + q.duration * step;
+      const end = q.t + q.duration * beatsIn;
       if (q.t < g.from + apart || end > g.to - apart || jumps.some((j) => q.t < j.landing + apart && end > j.takeoff - apart)) return;
       const near = own.slice(Math.max(0, i - RHYTHM_LIMITS.neighbours), i + RHYTHM_LIMITS.neighbours + 1).filter((n) => Math.abs(n.t - q.t) < 6).map((n) => n.duration);
       if (near.length >= RHYTHM_LIMITS.neighbours) q.deviation = q.duration / median(near) - 1;

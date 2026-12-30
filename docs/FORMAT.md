@@ -55,6 +55,10 @@ Art 8, sofern die Uhr gestellt war. GPS-Zeit hat Vorrang.
 **Sportart** ist nur ein Etikett. Aufgezeichnet wird in jedem Modus alles, also
 lässt sich die Sportart nach dem Ritt ändern und jede Auswertung neu rechnen.
 
+**Handy statt Sensor:** Das iPhone schreibt dieselben Seiten selbst (`app/ios/App/App/RideWriter.swift`):
+Messstelle 16 = am Sattel, 17 = am Reiter, 240 Hz (aus 100 Hz gerade dazwischen gerechnet), GPS mit
+1 Hz, Rittnummer = Beginn in Sekunden seit 1970. Steigen und Sinken stammt aus der Höhe.
+
 **Mehrere Sensoren:** Die Messstelle (Gurt, Röhrbein hinten links/rechts, Kruppe,
 vorn) steht in den Grunddaten. **Der Abgleich der Uhren ist noch nicht gebaut.** Die
 Aufzeichnung enthält dafür GPS-Zeit, Sekundenpuls und Handyzeit; die Auswertung nutzt

@@ -1,5 +1,5 @@
 // Liest die Seiten des Sensors. Format: docs/FORMAT.md. Läuft in der App und am PC.
-import type { RawRide } from './types.ts';
+import type { Place, RawRide } from './types.ts';
 
 export const PAGE = 2048, HEAD = 32;
 const MAGIC = 0x50435342;
@@ -11,6 +11,10 @@ export function crc32(data: Uint8Array, crc = 0): number {
   for (let i = 0; i < data.length; i++) c = TABLE[(c ^ data[i]) & 255] ^ (c >>> 8);
   return ~c >>> 0;
 }
+
+/** Messstellen in den Grunddaten, die ein Handy bezeichnen */
+export const PHONE_ROLE: Record<Place, number> = { saddle: 16, rider: 17 };
+export const placeOf = (role?: number): Place | undefined => (role === 16 ? 'saddle' : role === 17 ? 'rider' : undefined);
 
 export interface Page { session: number; seq: number; tUs: number; body: Uint8Array }
 
@@ -119,10 +123,11 @@ export function rides(buf: Uint8Array, step = PAGE) {
 
 /** Für die Auswertung. Ab hier ist Tempo immer m/min; das GPS liefert m/s. GPS-Tempo und Spur kommen auf die Zeit der Proben, ungenaue Punkte fallen weg. */
 export function toRaw(ride: Recording): RawRide {
-  const t = timeline(ride), raw: RawRide = { rate: t?.rate ?? ride.meta?.odr ?? 480, index: ride.index, acc: ride.acc, gyro: ride.gyro, high: ride.highG };
+  const t = timeline(ride), raw: RawRide = { rate: t?.rate ?? ride.meta?.odr ?? 480, index: ride.index, acc: ride.acc, gyro: ride.gyro, high: ride.highG }, place = placeOf(ride.meta?.role);
+  if (place) raw.phone = place;
   if (t && ride.index.length) {
     const start = t.at(ride.index[0]);
-    raw.speed = ride.gnss.filter((g) => g.fix >= 3 && g.sAcc < 1).map((g) => ({ t: (g.rxUs - start) / 1e6, v: Math.hypot(g.velN, g.velE) * 60 }));
+    raw.speed = ride.gnss.filter((g) => g.fix >= 3 && g.sAcc < (place ? 1.5 : 1)).map((g) => ({ t: (g.rxUs - start) / 1e6, v: Math.hypot(g.velN, g.velE) * 60 }));
     const good = ride.gnss.filter((g) => g.fix >= 3), zero = good.find((g) => g.hAcc < 5) ?? good[0];
     const M = 111_195, side = zero ? Math.cos((zero.lat * Math.PI) / 180) * M : 0;
     raw.track = good.map((g) => ({ t: (g.rxUs - start) / 1e6, east: (g.lon - zero.lon) * side, north: (g.lat - zero.lat) * M, height: g.height, v: Math.hypot(g.velN, g.velE) * 60, up: -g.velD, hAcc: g.hAcc, sAcc: g.sAcc }));

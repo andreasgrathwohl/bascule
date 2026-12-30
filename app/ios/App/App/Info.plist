@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Nimmst du einen Ritt mit dem iPhone auf, misst Bascule damit Tempo und Strecke, auch bei gesperrtem Bildschirm. Der Ort bleibt auf deinem Gerät.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Nimmst du einen Ritt mit dem iPhone auf, erkennt Bascule daran Gangart, Hand und Takt.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Bascule legt das Bild eines Ritts in deine Fotos, wenn du beim Teilen „Bild sichern“ wählst.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>

@@ -17,7 +17,7 @@ const clean = (x: object) => JSON.parse(JSON.stringify(x)) as Data;
 export function toRecords(l: Lib): Map<string, Data> {
   const out = new Map<string, Data>(), put = (k: Kind, id: string, d: object) => out.set(`${k}/${id}`, clean(d));
   for (const { id, events, ...h } of l.horses) { put('horse', id, h); for (const { id: e, ...d } of events ?? []) put('event', e, { ...d, horse: id }); }
-  for (const r of l.rides) if (!r.example && (r.state !== 'loading' || r.remote)) put('ride', r.id, { number: r.number, pages: r.pages, start: r.start, seconds: r.seconds, sport: r.sport, horse: r.horse, source: r.source, ground: r.ground, rider: r.rider, archived: r.archived, removed: r.removed });
+  for (const r of l.rides) if (!r.example && (r.state !== 'loading' || r.remote)) put('ride', r.id, { number: r.number, pages: r.pages, start: r.start, seconds: r.seconds, sport: r.sport, horse: r.horse, source: r.source, ground: r.ground, archived: r.archived, removed: r.removed });
   for (const { id, ...p } of l.plans) put('plan', id, p);
   for (const { id, ...t } of l.trainings) if (!t.example) put('training', id, t);
   return out;
@@ -71,10 +71,10 @@ function patch(l: Lib, now: Map<string, Data | null>): Lib {
     return { ...h, events: [...rest, { ...e, id } as unknown as HorseEvent].sort((a, b) => a.day - b.day) };
   });
   const rides = list<Ride>(l.rides, 'ride', (id, d, r) => {
-    const { removed, archived, ground, source, rider, ...x } = d as unknown as Ride, optional = { ...(ground ? { ground } : {}), ...(source ? { source } : {}), ...(rider ? { rider } : {}), ...(archived ? { archived } : {}) };
+    const { removed, archived, ground, source, ...x } = d as unknown as Ride, optional = { ...(ground ? { ground } : {}), ...(source ? { source } : {}), ...(archived ? { archived } : {}) };
     if (removed) return { ...x, ...optional, id, removed: true, state: 'failed' };
     if (!r) return { ...x, ...optional, id, state: 'loading', remote: true };
-    const { ground: _g, source: _s, rider: _r, archived: _a, removed: _x, ...own } = r;
+    const { ground: _g, source: _s, archived: _a, removed: _x, ...own } = r;
     return { ...own, ...x, ...optional, id };
   });
   return { horses, rides, plans: list(l.plans, 'plan', (id, d) => ({ ...d, id }) as unknown as Plan), trainings: list(l.trainings, 'training', (id, d) => ({ ...d, id }) as unknown as Training) };

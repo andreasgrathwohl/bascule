@@ -131,7 +131,7 @@ export function saveEvent(horse: string, e: HorseEvent) { set({ horses: state.ho
 export function removeEvent(horse: string, id: string) { set({ horses: state.horses.map((h) => (h.id === horse ? { ...h, events: h.events?.filter((x) => x.id !== id) } : h)) }); void save(); }
 
 /** Pferd, Sportart oder Boden ändern: Der Satz bezieht sich danach auf andere Vergleichsritte. */
-export async function changeRide(id: string, patch: { horse?: string | null; sport?: Sport; ground?: Ground; rider?: string }) {
+export async function changeRide(id: string, patch: { horse?: string | null; sport?: Sport; ground?: Ground }) {
   patchRide(id, patch);
   if (state.rides.find((r) => r.id === id)?.state === 'ready') { const a = await loadAnalysis(id); if (a) refreshHeadline(id, a); }
   await save();
@@ -378,7 +378,7 @@ export async function startPhone(sport: Sport, horse: string | null, source: Pla
   let id = '';
   do id = `iphone-${number}-${crypto.randomUUID().slice(0, 4)}`; while (taken.has(id));
   // Erst merken, dann aufnehmen: Bricht die App ab, findet sie die Datei beim nächsten Start.
-  set({ rides: [...state.rides, { id, number, pages: 0, start: since, seconds: 0, sport, horse, state: 'loading', source, ...(state.account ? { rider: state.account.me.id } : {}) }] });
+  set({ rides: [...state.rides, { id, number, pages: 0, start: since, seconds: 0, sport, horse, state: 'loading', source }] });
   await save();
   try { await startPhoneFile(rawName(id), number, sport, source); } catch (e) { set({ rides: state.rides.filter((r) => r.id !== id) }); await save(); throw e; }
   follow({ id, since, speed: null, source, place: may.place, precise: may.precise });
@@ -429,15 +429,30 @@ const setAccount = (patch: Partial<Account>) => { if (state.account) set({ accou
 async function openAccount() {
   const t = await files.readText(ACCOUNT);
   if (!t) return;
-  const { at, token, last, me, members, stable } = JSON.parse(t) as Login & { at: string; last?: number };
+  const { at, token, last, me, others, stable } = JSON.parse(t) as Login & { at: string; last?: number };
   server = new Server(at, token);
-  set({ account: { at, me, members, stable, busy: false, left: 0, last: last ?? 0, error: null, ended: false } });
+  set({ account: { at, me, others, stable, busy: false, left: 0, last: last ?? 0, error: null, ended: false } });
 }
-async function keepAccount(at: string, l: Login) {
+/** Auf dem Gerät liegt noch, was zu einem anderen Konto gehört. Die Oberfläche fragt, was damit geschehen soll. */
+export interface Leftover { go: (keep: boolean) => Promise<void>; /** nichts ändern, wieder abmelden */ stop: () => Promise<void> }
+async function keepAccount(at: string, l: Login): Promise<Leftover | null> {
+  const enter = async (keep: boolean) => { if (!keep) await clearDevice(); await openLogin(at, l); };
+  if (!shared.stable || shared.stable === l.stable || !(state.horses.length || state.rides.length)) { await openLogin(at, l); return null; }
+  return { go: enter, stop: async () => { await new Server(at, l.token).ask('/konto/abmelden', {}).catch(() => {}); } };
+}
+async function clearDevice() {
+  if (state.phone || state.sensor.phase === 'transfer') throw new Error('Beende zuerst die Aufnahme oder Übertragung.');
+  const ids = state.rides.map((r) => r.id);
+  server = null; shared = { stable: '', since: 0, base: {} };
+  set({ account: null, horses: [], rides: [], plans: TEMPLATES, trainings: [] });
+  await write();
+  for (const id of ids) { await files.remove(rawName(id)); await files.remove(analysisName(id)); }
+}
+async function openLogin(at: string, l: Login) {
   await files.writeText(ACCOUNT, JSON.stringify({ at, ...l, last: 0 }));
   localStorage.setItem(SERVER, at);
   server = new Server(at, l.token);
-  set({ account: { at, me: l.me, members: l.members, stable: l.stable, busy: false, left: 0, last: 0, error: null, ended: false } });
+  set({ account: { at, me: l.me, others: l.others, stable: l.stable, busy: false, left: 0, last: 0, error: null, ended: false } });
   // Damit Aufnahmen schon beim Reiten ankommen. Klappt es nicht, holt der Abgleich sie später nach.
   if (hasPhone()) await phone.server({ address: at, key: l.token }).catch(console.error);
   void syncNow();
@@ -451,17 +466,17 @@ const proofFor = async (s: Server, p: Proof): Promise<{ body: { email: string; p
 };
 export async function register(invite: string, name: string, p: Proof) {
   const { server: at, code } = invitation(invite), s = new Server(at), x = await proofFor(s, p);
-  await keepAccount(at, await s.ask<Login>('/konto/anlegen', { code, name: name.trim() || x.name, ...x.body }));
+  return keepAccount(at, await s.ask<Login>('/konto/anlegen', { code, name: name.trim() || x.name, ...x.body }));
 }
 export async function login(where: string, p: Proof) {
   const at = address(where), s = new Server(at), x = await proofFor(s, p);
-  await keepAccount(at, await s.ask<Login>('/konto/anmelden', x.body));
+  return keepAccount(at, await s.ask<Login>('/konto/anmelden', x.body));
 }
 export async function newPassword(invite: string, password: string) {
   const { server: at, code } = invitation(invite);
-  await keepAccount(at, await new Server(at).ask<Login>('/konto/passwort', { code, password }));
+  return keepAccount(at, await new Server(at).ask<Login>('/konto/passwort', { code, password }));
 }
-/** Einladung in den Stall, oder ein neues Passwort für jemanden, der seins vergessen hat */
+/** Einladung für ein eigenes Konto, oder ein neues Passwort für jemanden, der seins vergessen hat */
 export async function invite(member?: string): Promise<string> { const { code } = await server!.ask<{ code: string }>('/konto/einladen', member ? { account: member } : {}); return `${state.account!.at}/${code}`; }
 
 /** Was auf dem Gerät ist, bleibt. */
@@ -497,7 +512,7 @@ export async function syncNow() {
   setAccount({ busy: true });
   const host: Host = {
     files, lib: () => state, shared: () => shared, put: adopt, going: () => server === s,
-    about: ({ me, members, stable }) => setAccount({ me, members, stable }),
+    about: ({ me, others, stable }) => setAccount({ me, others, stable }),
     left: (left) => setAccount({ left }),
     arrived: async (id) => { patchRide(id, { state: 'raw', remote: undefined }); await write(); void analysePending(); },
   };
@@ -510,7 +525,7 @@ export async function syncNow() {
       const last = Date.now();
       setAccount({ last, error: null });
       const t = await files.readText(ACCOUNT);
-      if (t && server === s) await files.writeText(ACCOUNT, JSON.stringify({ ...JSON.parse(t), me: state.account!.me, members: state.account!.members, stable: state.account!.stable, last }));
+      if (t && server === s) await files.writeText(ACCOUNT, JSON.stringify({ ...JSON.parse(t), me: state.account!.me, others: state.account!.others, stable: state.account!.stable, last }));
     }
   } catch (e) {
     if (!(e instanceof ServerError)) console.error(e);

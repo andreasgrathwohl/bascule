@@ -1,21 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { hasApple } from '../data/apple.ts';
-import { invite, lastServer, login, logout, newPassword, register, syncNow, type Account, type State } from '../data/store.ts';
+import { addHorse, type Leftover, invite, lastServer, login, logout, newPassword, register, syncNow, type Account, type State } from '../data/store.ts';
 import type { Member } from '../sync/server.ts';
-import { day, Segments, Sheet, time } from './parts.tsx';
+import { day, NameSheet, Segments, Sheet, time } from './parts.tsx';
 import { MoreTabs } from './SettingsPage.tsx';
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const plain = { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const;
 
 export function AccountPage({ s }: { s: State }) {
-  return <main className="wide"><MoreTabs now="konto" /><h1 className="hidden">Konto</h1>{s.account && !s.account.ended ? <Signed a={s.account} /> : <Entry ended={s.account} />}</main>;
+  return <main className="wide"><MoreTabs now="konto" /><h1 className="hidden">Konto</h1>{s.account && !s.account.ended ? <Signed a={s.account} s={s} /> : <Entry ended={s.account} />}</main>;
 }
 
 type Way = 'login' | 'new' | 'code';
 function Entry({ ended }: { ended: Account | null }) {
-  const [way, setWay] = useState<Way>(ended || lastServer() ? 'login' : 'new'), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
-  const run = async (f: () => Promise<void>) => { setBusy(true); setError(null); try { await f(); } catch (e) { if (said(e) !== 'Abgebrochen.') setError(said(e)); } setBusy(false); };
+  const [way, setWay] = useState<Way>(ended || lastServer() ? 'login' : 'new'), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [left, setLeft] = useState<Leftover | null>(null);
+  const run = async (f: () => Promise<Leftover | null | void>) => { setBusy(true); setError(null); try { setLeft((await f()) ?? null); } catch (e) { if (said(e) !== 'Abgebrochen.') setError(said(e)); } setBusy(false); };
   const pick = (w: Way) => { setWay(w); setError(null); };
   const send = (form: HTMLFormElement, apple: boolean) => {
     const f = new FormData(form), v = (k: string) => String(f.get(k) ?? ''), p = apple ? 'apple' as const : { email: v('email'), password: v('password') };
@@ -25,7 +25,7 @@ function Entry({ ended }: { ended: Account | null }) {
   return <section className="section stack entry" style={{ paddingTop: 6 }}>
     {ended && <p className="notice" role="alert">Deine Anmeldung ist abgelaufen. Auf diesem Gerät ist noch alles da.</p>}
     {way !== 'code' && <Segments label="Konto" options={[['new', 'Registrieren'], ['login', 'Anmelden']]} value={way} onPick={pick} />}
-    <p className="muted">{way === 'new' ? 'Mit einem Konto haben alle im Stall dieselben Pferde, Ritte und Trainings auf jedem Gerät. Alles liegt auf eurem eigenen Server.' : way === 'login' ? 'Danach gleicht sich dieses Gerät mit eurem Server ab.' : 'Jemand aus deinem Stall kann dir unter Mehr, Konto einen Code für ein neues Passwort geben.'}</p>
+    <p className="muted">{way === 'new' ? 'Deine Pferde, Ritte und Trainings auf allen deinen Geräten. Sie liegen auf dem eigenen Server, und nur du siehst sie.' : way === 'login' ? 'Danach sind deine Pferde und Ritte auch auf diesem Gerät.' : 'Den Code für ein neues Passwort bekommst du von dem, der den Server verwaltet.'}</p>
     <form key={way} className="stack" onSubmit={submit}>
       {way === 'login' ? <label className="small">Server<input name="server" type="text" inputMode="url" {...plain} autoComplete="off" placeholder="mein.server.de" defaultValue={ended?.at.replace('https://', '') ?? lastServer()} required /></label>
         : <label className="small">{way === 'new' ? 'Einladung' : 'Code'}<input name="invite" type="text" {...plain} autoComplete="off" placeholder="mein.server.de/ABCDE-FGHJK" required /></label>}
@@ -42,6 +42,12 @@ function Entry({ ended }: { ended: Account | null }) {
     {way === 'login' && <button type="button" className="link" onClick={() => pick('code')}>Passwort vergessen</button>}
     {way === 'code' && <button type="button" className="link" onClick={() => pick('login')}>Zurück zum Anmelden</button>}
     {way === 'new' && <p className="small muted">Ohne Konto funktioniert die App weiter, nur bleibt dann alles auf diesem Gerät.</p>}
+    {left && <Sheet title="Daten eines anderen Kontos" onClose={() => { void left.stop(); setLeft(null); }}>
+      <p>Auf diesem Gerät liegen noch Pferde und Ritte, die mit einem anderen Konto abgeglichen wurden.</p>
+      <button type="button" className="button" disabled={busy} onClick={() => void run(() => left.go(false))}>Vom Gerät entfernen</button>
+      <p className="small muted">Im anderen Konto bleiben sie. Was dort noch nicht abgeglichen war, geht verloren.</p>
+      <button type="button" className="button plain" disabled={busy} onClick={() => void run(() => left.go(true))}>In dieses Konto übernehmen</button>
+    </Sheet>}
   </section>;
 }
 
@@ -52,8 +58,8 @@ function state(a: Account): string {
   return a.error ? `${a.error} ${last} Hier geht nichts verloren, es wird später nachgeholt.` : last;
 }
 
-function Signed({ a }: { a: Account }) {
-  const [open, setOpen] = useState<'' | 'invite' | 'manage'>(''), [member, setMember] = useState<Member | null>(null);
+function Signed({ a, s }: { a: Account; s: State }) {
+  const [open, setOpen] = useState<'' | 'invite' | 'manage' | 'horse'>(''), [member, setMember] = useState<Member | null>(null);
   return <div className="halves">
     <section className="section stack" style={{ paddingTop: 6 }}><h2>{a.me.name}</h2>
       <p className="muted" style={{ overflowWrap: 'anywhere' }}>{a.me.apple ? 'Angemeldet mit Apple' : a.me.email}<br />{a.at.replace('https://', '')}</p>
@@ -61,12 +67,17 @@ function Signed({ a }: { a: Account }) {
       <button type="button" className="button plain" disabled={a.busy} onClick={() => void syncNow()}>Jetzt abgleichen</button>
       <button type="button" className="link" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen('manage')}>Abmelden oder Konto löschen</button>
     </section>
-    <section className="section stack"><h2>Im Stall</h2>
-      <p className="muted">Alle hier sehen und ändern dieselben Pferde, Ritte und Trainings, auch wo geritten wurde.</p>
-      <div>{a.members.map((m) => <div key={m.id} className="row mid member"><strong>{m.name}{m.id === a.me.id && <span className="muted"> (du)</span>}</strong>{m.id !== a.me.id && <button type="button" className="link" aria-label={`Neues Passwort für ${m.name}`} onClick={() => { setMember(m); setOpen('invite'); }}>Neues Passwort</button>}</div>)}</div>
-      <button type="button" className="button" onClick={() => { setMember(null); setOpen('invite'); }}>Jemanden einladen</button>
+    <section className="section stack"><h2>Deine Pferde</h2>
+      {s.horses.length > 0 ? <div>{s.horses.map((h) => <a key={h.id} className="row mid member" href={`#/pferd/${h.id}`}><strong>{h.name}</strong><span aria-hidden="true">›</span></a>)}</div> : <p className="muted">Noch kein Pferd angelegt.</p>}
+      <button type="button" className="button" onClick={() => setOpen('horse')}>Pferd anlegen</button>
     </section>
+    {a.me.admin && <section className="section stack"><h2>Andere Konten</h2>
+      <p className="muted">Du verwaltest den Server. Jedes Konto hat eigene Pferde und Ritte, die nur dort zu sehen sind.</p>
+      {a.others.length > 0 && <div>{a.others.map((m) => <div key={m.id} className="row mid member"><strong>{m.name}</strong><button type="button" className="link" aria-label={`Neues Passwort für ${m.name}`} onClick={() => { setMember(m); setOpen('invite'); }}>Neues Passwort</button></div>)}</div>}
+      <button type="button" className="button plain" onClick={() => { setMember(null); setOpen('invite'); }}>Jemanden einladen</button>
+    </section>}
     {open === 'invite' && <InviteSheet member={member} onClose={() => setOpen('')} />}
+    {open === 'horse' && <NameSheet title="Neues Pferd" action="Anlegen" onSave={(n) => addHorse(n)} onClose={() => setOpen('')} />}
     {open === 'manage' && <ManageSheet onClose={() => setOpen('')} />}
   </div>;
 }
@@ -79,7 +90,7 @@ function InviteSheet({ member, onClose }: { member: Member | null; onClose: () =
     try { if (navigator.share) await navigator.share({ text: m }); else { await navigator.clipboard.writeText(text); setNote('Kopiert.'); } } catch (e) { if ((e as Error).name !== 'AbortError') setNote('Das Teilen ging nicht. Schreib den Code ab.'); }
   };
   return <Sheet title={member ? `Neues Passwort für ${member.name}` : 'Jemanden einladen'} onClose={onClose}>
-    <p>{member ? `Mit dem Code legt ${member.name} ein neues Passwort fest. Alle bisherigen Anmeldungen dieses Kontos enden dann.` : 'Wer die Einladung hat, kann sich registrieren und sieht alles in eurem Stall. Gib sie nur an Leute, denen du das zeigen willst.'}</p>
+    <p>{member ? `Mit dem Code legt ${member.name} ein neues Passwort fest. Alle bisherigen Anmeldungen dieses Kontos enden dann.` : 'Wer die Einladung hat, kann ein eigenes Konto auf deinem Server anlegen, mit eigenen Pferden und Ritten. Deine sieht dort niemand.'}</p>
     {text ? <><p className="panel paper code">{text.replace('https://', '')}</p><p className="small muted">Gilt einmal und sieben Tage lang.</p><button type="button" className="button" onClick={() => void give()}>Weitergeben</button></>
       : <button type="button" className="button" disabled={busy} onClick={() => void make()}>{member ? 'Code erzeugen' : 'Einladung erzeugen'}</button>}
     {note && <p role="status">{note}</p>}
@@ -92,7 +103,7 @@ function ManageSheet({ onClose }: { onClose: () => void }) {
   return <Sheet title="Abmelden" onClose={onClose}>
     <p>Was auf diesem Gerät ist, bleibt hier. Es wird nur nicht mehr abgeglichen.</p>
     <button type="button" className="button" onClick={() => out('leave')}>Abmelden</button>
-    {sure ? <><p>Dein Konto wird gelöscht. Die Pferde und Ritte bleiben auf dem Server für die anderen im Stall. Zurück kommst du nur mit einer neuen Einladung.</p><button type="button" className="button danger" onClick={() => out('delete')}>Konto endgültig löschen</button></>
+    {sure ? <><p>Dein Konto und alle deine Pferde und Ritte auf dem Server werden gelöscht. Was auf diesem Gerät ist, bleibt. Zurück kommst du nur mit einer neuen Einladung.</p><button type="button" className="button danger" onClick={() => out('delete')}>Konto endgültig löschen</button></>
       : <button type="button" className="button plain" onClick={() => setSure(true)}>Konto löschen</button>}
     {error && <p role="alert">{error}</p>}
   </Sheet>;

@@ -30,9 +30,9 @@ class Phone implements Host {
   async sync() { await records(this.server, this); await recordings(this.server, this); }
 }
 
-test('zwei Handys: Pferd zusammengeführt, Ritt übertragen, beide Änderungen bleiben, Gelöschtes verschwindet', async () => {
+test('zwei Geräte eines Kontos: Pferd zusammengeführt, Ritt übertragen, beide Änderungen bleiben, Gelöschtes verschwindet', async () => {
   const s = new Server(at), anna = await s.ask<Login>('/konto/anlegen', { code: keys.einrichten, name: 'Anna', email: 'a@example.de', password: PASS }), a = new Phone(anna.token);
-  const { code } = await a.server.ask<{ code: string }>('/konto/einladen', {}), ben = await s.ask<Login>('/konto/anlegen', { code, name: 'Ben', email: 'b@example.de', password: PASS }), b = new Phone(ben.token);
+  const again = await s.ask<Login>('/konto/anmelden', { email: 'a@example.de', password: PASS }), b = new Phone(again.token);
   a.l.horses = [{ id: 'ha', name: 'Luna', events: [{ id: 'e1', kind: 'farrier', day: 5 }] }];
   a.l.rides = [ride('r1', 7, 700, { horse: 'ha' }), ride('beispiel', 8, 1, { example: true }), ride('halb', 9, 1, { state: 'loading' })];
   for (let i = 0; i < 700; i++) await a.files.append(rawName('r1'), page(7, i));
@@ -43,7 +43,7 @@ test('zwei Handys: Pferd zusammengeführt, Ritt übertragen, beide Änderungen b
   expect(b.l.horses.map((h) => [h.id, h.events?.length])).toEqual([['ha', 1]]);
   expect(b.l.rides.map((r) => [r.id, r.horse, r.state]).sort()).toEqual([['r1', 'ha', 'raw'], ['r2', 'ha', 'ready']]);
   expect(await b.files.read(rawName('r1'))).toEqual(await a.files.read(rawName('r1')));
-  expect(a.l.rides.find((r) => r.id === 'r2')).toMatchObject({ rider: ben.me.id, source: 'rider', state: 'raw' });
+  expect(a.l.rides.find((r) => r.id === 'r2')).toMatchObject({ source: 'rider', state: 'raw' });
   // Beide ändern ohne Netz dasselbe Pferd und denselben Ritt an verschiedenen Stellen
   a.l = { ...a.l, horses: a.l.horses.map((h) => ({ ...h, name: 'Luna B' })), rides: a.l.rides.map((r) => (r.id === 'r1' ? { ...r, sport: 3 as const } : r)) };
   b.l = { ...b.l, horses: b.l.horses.map((h) => ({ ...h, events: [...h.events!, { id: 'e2', kind: 'saddle' as const, day: 6 }] })), rides: b.l.rides.map((r) => (r.id === 'r1' ? { ...r, ground: { going: 'soft' as const } } : r)), plans: b.l.plans.slice(1) };
@@ -60,6 +60,9 @@ test('zwei Handys: Pferd zusammengeführt, Ritt übertragen, beide Änderungen b
   await b.sync(); await a.sync();
   expect(a.l.rides.find((r) => r.id === 'r2')).toMatchObject({ removed: true });
   expect((await a.server.ask<{ id: string }[]>('/ritte')).map((r) => r.id)).toEqual(['r1']);
+  // Ein anderes Konto fängt leer an
+  const { code } = await a.server.ask<{ code: string }>('/konto/einladen', {}), c = new Phone((await s.ask<Login>('/konto/anlegen', { code, name: 'Ben', email: 'b@example.de', password: PASS })).token);
+  await c.sync(); expect([c.l.horses, c.l.rides, await c.server.ask('/ritte')]).toEqual([[], [], []]);
 });
 
 test('zusammenführen: Feld für Feld, Löschen gewinnt, im Streit gilt der Server', () => {

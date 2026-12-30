@@ -22,7 +22,7 @@ struct Check {
         let g = DispatchSemaphore(value: 0); var told = ""
         s.test { told = $0; g.signal() }
         g.wait()
-        precondition(told == "Der Schlüssel stimmt nicht.", told)
+        precondition(told == "Melde dich unter Mehr, Konto neu an.", told)
         s.configure(address: arg[1], key: arg[2])
         s.test { told = $0; g.signal() }
         g.wait()

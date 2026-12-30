@@ -1,7 +1,7 @@
 // Gespräch mit dem eigenen Server (server/, docs/SERVER.md).
 export interface Member { id: string; name: string }
-export interface Me extends Member { email: string | null; apple: boolean }
-export interface About { me: Me; members: Member[]; /** Kennung des Servers */ stable: string }
+export interface Me extends Member { email: string | null; apple: boolean; /** Verwaltet den Server: lädt ein */ admin: boolean }
+export interface About { me: Me; /** Andere Konten, nur für das verwaltende */ others: Member[]; /** Kennung von Server und Konto */ stable: string }
 export type Login = About & { token: string };
 export interface AppleProof { token: string; nonce: string }
 

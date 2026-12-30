@@ -26,6 +26,7 @@ async function walk(name, viewport) {
   await page.exposeFunction('pagesFor', (session, role) => stamped(session, role).map((b) => Buffer.from(b).toString('base64')));
   // Der Rekorder: merkt sich über Neuladen hinweg, ob er läuft, und legt die Datei wie das iPhone direkt ab.
   await page.addInitScript(() => {
+    if (location.protocol === 'about:') return; // leere Zwischenseite, hat keinen Speicher
     const on = {}, state = () => JSON.parse(localStorage.getItem('rekorder') ?? 'null');
     const write = async (name, list) => { const db = await new Promise((ok, no) => { const q = indexedDB.open('bascule', 1); q.onsuccess = () => ok(q.result); q.onerror = no; }); await new Promise((ok) => { const tx = db.transaction('parts', 'readwrite'); list.forEach((b, i) => tx.objectStore('parts').put(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), [name, i])); tx.oncomplete = ok; }); db.close(); };
     let n = 0;

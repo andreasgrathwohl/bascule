@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { after, test } from 'node:test';
 import { appleCheck, sha } from './accounts.mjs';
@@ -32,7 +32,7 @@ test('erstes Konto nur mit Einrichtungs-Code, danach nur mit Einladung, jede ein
   assert.equal((await call('/konto/anlegen', { ...b, password: 'kurz' })).code, 400);
   const both = await Promise.all([call('/konto/anlegen', b), call('/konto/anlegen', { ...b, email: 'c@example.de' })]);
   assert.deepEqual(both.map((x) => x.code).sort(), [200, 403]);
-  assert.equal((await call('/konto', undefined, first.token)).members.length, 2);
+  assert.equal((await call('/konto', undefined, first.token)).others.length, 1);
   assert.equal((await call('/konto/anmelden', { email: 'anna@example.de', password: 'falsch falsch' })).code, 401);
   assert.equal((await call('/konto/anmelden', { email: 'ANNA@example.de', password: PASS })).me.name, 'Anna');
 });
@@ -65,20 +65,25 @@ test('Raten wird gebremst, auch wenn alles gleichzeitig kommt', async () => {
   assert.equal((await call('/konto/anmelden', { email: 'a@example.de', password: 'falsch falsch' }, undefined, '8')).code, 401);
 });
 
-test('Abgleich: Wer auf altem Stand ändert, bekommt den neuen; Reiter und Löschen', async () => {
+test('Abgleich: Wer auf altem Stand ändert, bekommt den neuen; Konten sind getrennt; Löschen', async () => {
   const { folder, keys, call, at } = await start(), a = await call('/konto/anlegen', { code: keys.einrichten, name: 'Anna', email: 'a@example.de', password: PASS }), t = a.token, sync = (since, ...changes) => call('/abgleich', { since, changes }, t);
   assert.equal((await call('/abgleich', { since: 0, changes: [] })).code, 401); assert.equal((await call('/abgleich', { since: 0 }, keys.lesen)).code, 401);
   const one = await sync(0, { kind: 'horse', id: 'h1', rev: 0, data: { name: 'Luna' } }, { kind: 'ride', id: 'r1', rev: 0, data: { number: 1 } });
-  assert.equal(one.rev, 2); assert.equal(one.changes[1].data.rider, a.me.id);
+  assert.equal(one.rev, 2);
   assert.deepEqual((await sync(2, { kind: 'horse', id: 'h1', rev: 1, data: { name: 'Luna B' } })).changes.map((c) => c.rev), [3]);
   const late = await sync(3, { kind: 'horse', id: 'h1', rev: 1, data: { name: 'Zu spät' } });
   assert.deepEqual([late.rev, late.changes[0].data.name], [3, 'Luna B']);
   for (const bad of [{ kind: 'x', id: 'a', rev: 0, data: {} }, { kind: 'horse', id: '../a', rev: 0, data: {} }, { kind: 'horse', id: 'a', rev: 0, data: [] }]) assert.equal((await sync(0, bad)).code, 400);
-  writeFileSync(`${folder}/r1.bsc`, 'abc');
+  // Ein zweites Konto sieht nichts davon, auch nicht unter derselben Kennung, und darf nicht einladen.
+  const b = await call('/konto/anlegen', { code: (await call('/konto/einladen', {}, t)).code, name: 'Ben', email: 'b@example.de', password: PASS });
+  assert.deepEqual([b.me.admin, b.others, a.me.admin], [false, [], true]); assert.equal((await call('/konto/einladen', { account: a.me.id }, b.token)).code, 403);
+  assert.equal((await call('/ritt/r1?ab=0', Buffer.from('abc'), t)).size, 3); assert.equal((await call('/ritt/r1', undefined, b.token)).code, 404); assert.equal((await call(`/ritt/r1?konto=${a.me.id}`, undefined, b.token)).code, 404); assert.equal((await call('/ritte', undefined, b.token)).text, '[]');
+  const theirs = await call('/abgleich', { since: 0, changes: [{ kind: 'horse', id: 'h1', rev: 0, data: { name: 'Max' } }] }, b.token); assert.deepEqual([theirs.rev, theirs.changes.length, theirs.changes[0].data.name], [1, 1, 'Max']);
+  assert.match((await call('/ritte', undefined, keys.lesen)).text, new RegExp(a.me.id)); assert.equal((await call(`/ritt/r1?konto=${a.me.id}`, undefined, keys.lesen)).text, 'abc');
   assert.equal((await call('/ritt/r1?ab=1&bis=2', undefined, t)).text, 'b');
   await sync(3, { kind: 'ride', id: 'r1', rev: 2, data: { number: 1, removed: true } });
-  for (let i = 0; i < 50 && existsSync(`${folder}/r1.bsc`); i++) await new Promise((ok) => setTimeout(ok, 10));
-  assert.ok(!existsSync(`${folder}/r1.bsc`)); assert.equal((await call('/ritt/r1?ab=0', Buffer.from('abc'), t)).code, 410);
+  for (let i = 0; i < 50 && existsSync(`${folder}/${a.me.id}/r1.bsc`); i++) await new Promise((ok) => setTimeout(ok, 10));
+  assert.ok(!existsSync(`${folder}/${a.me.id}/r1.bsc`)); assert.equal((await call('/ritt/r1?ab=0', Buffer.from('abc'), t)).code, 410);
   const cors = async (origin) => (await fetch(`${at}/konto`, { method: 'OPTIONS', headers: { origin } })).headers.get('access-control-allow-origin');
   assert.equal(await cors('capacitor://localhost'), 'capacitor://localhost'); assert.equal(await cors('https://example.com'), null);
 });

@@ -41,7 +41,7 @@ export class Accounts {
       CREATE TABLE IF NOT EXISTS logins (hash TEXT PRIMARY KEY, account TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, made INTEGER NOT NULL, used INTEGER NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY, account TEXT REFERENCES accounts(id) ON DELETE CASCADE, until INTEGER NOT NULL) STRICT;
       CREATE TABLE IF NOT EXISTS stable (id TEXT PRIMARY KEY) STRICT;`);
-    /** Ein neu aufgesetzter Server hat eine andere Kennung: Dann gleicht jedes Gerät von vorn ab. */
+    /** Jedes Konto hat seinen eigenen Stand. Ein neu aufgesetzter Server hat eine andere Kennung: Dann gleicht jedes Gerät von vorn ab. */
     this.stable = db.prepare('SELECT id FROM stable').get()?.id ?? randomUUID();
     db.prepare('INSERT OR IGNORE INTO stable VALUES (?)').run(this.stable);
   }
@@ -67,8 +67,11 @@ export class Accounts {
   nonce() { const n = randomBytes(24).toString('base64url'), now = Date.now(); for (const [k, t] of this.nonces) if (now - t > 6e5) this.nonces.delete(k); if (this.nonces.size > 500) throw new Refused(429, 'Gerade ist zu viel los.'); this.nonces.set(n, now); return n; }
   async fromApple({ token, nonce } = {}) { if (!this.nonces.delete(nonce)) throw new Refused(401, 'Das hat zu lange gedauert. Versuch es noch einmal.'); return this.apple(token, nonce); }
 
+  byEmail(e) { return this.db.prepare('SELECT id FROM accounts WHERE email = ?').get(String(e).trim().toLowerCase())?.id; }
   login(id) { const token = randomBytes(32).toString('base64url'), now = Date.now(); this.db.prepare('INSERT INTO logins VALUES (?, ?, ?, ?)').run(sha(token), id, now, now); return { token, ...this.about(id) }; }
-  about(id) { const a = this.db.prepare('SELECT id, name, email, apple FROM accounts WHERE id = ?').get(id); return { me: { id: a.id, name: a.name, email: a.email, apple: !!a.apple }, members: this.members(), stable: this.stable }; }
+  /** Das älteste Konto verwaltet den Server: Nur es lädt ein und hilft bei vergessenen Passwörtern. */
+  runs(id) { return this.members()[0]?.id === id; }
+  about(id) { const a = this.db.prepare('SELECT id, name, email, apple FROM accounts WHERE id = ?').get(id), admin = this.runs(id); return { me: { id: a.id, name: a.name, email: a.email, apple: !!a.apple, admin }, others: admin ? this.members().filter((m) => m.id !== id) : [], stable: `${this.stable}.${id}` }; }
   /** Wer meldet sich mit dieser Kopfzeile? Nach einem Jahr ohne Nutzung erlischt die Anmeldung. */
   who(header) {
     const token = /^Bearer ([\w-]{43})$/.exec(header ?? '')?.[1], now = Date.now(), row = token && this.db.prepare('SELECT account, used FROM logins WHERE hash = ?').get(sha(token));
@@ -79,7 +82,9 @@ export class Accounts {
 
   /** Einladung für jemand Neuen, oder mit account ein neues Passwort für ein bestehendes Konto */
   code(account = null) {
-    if (account && !this.db.prepare('SELECT 1 FROM accounts WHERE id = ?').get(account)) throw new Refused(404, 'Dieses Konto gibt es nicht.');
+    const a = account && this.db.prepare('SELECT email FROM accounts WHERE id = ?').get(account);
+    if (account && !a) throw new Refused(404, 'Dieses Konto gibt es nicht.');
+    if (a && !a.email) throw new Refused(400, 'Dieses Konto meldet sich mit Apple an und braucht kein Passwort.');
     const c = newCode();
     this.db.prepare('DELETE FROM codes WHERE until < ?').run(Date.now());
     this.db.prepare('INSERT INTO codes VALUES (?, ?, ?)').run(sha(plainCode(c)), account, Date.now() + 7 * DAY);
@@ -98,7 +103,7 @@ export class Accounts {
     const invite = this.codeRow(code);
     if (!invite || invite.account) throw new Refused(403, 'Die Einladung stimmt nicht oder ist abgelaufen.');
     const called = String(name ?? '').trim().slice(0, 40);
-    if (!called) throw new Refused(400, 'Wie heißt du? Der Name steht bei deinen Ritten.');
+    if (!called) throw new Refused(400, 'Wie heißt du? Der Name fehlt noch.');
     const id = randomUUID(), from = apple ? await this.fromApple(apple) : null, mail = from ? null : Accounts.email(email), sealed = from ? null : await seal(Accounts.password(password));
     if (from && this.db.prepare('SELECT 1 FROM accounts WHERE apple = ?').get(from.sub)) throw new Refused(409, 'Mit dieser Apple-ID gibt es schon ein Konto. Melde dich damit an.');
     if (mail && this.db.prepare('SELECT 1 FROM accounts WHERE email = ?').get(mail)) throw new Refused(409, 'Mit dieser Adresse gibt es schon ein Konto. Melde dich damit an.');

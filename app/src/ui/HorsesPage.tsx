@@ -76,7 +76,7 @@ function PickBar({ s, ids, archive, onDone }: { s: State; ids: string[]; archive
     {ask === 'remove' && <Sheet title={`${count(ids.length)} löschen?`} onClose={close}><p>{lostWords(s)}</p><button type="button" className="button danger" onClick={() => { void removeRides(ids); onDone(); }}>Endgültig löschen</button><button type="button" className="button plain" onClick={close}>Behalten</button></Sheet>}
   </div>;
 }
-const lostWords = (s: State) => `Aufzeichnung und Auswertung werden ${s.account ? 'auf dem Server und auf allen Geräten im Stall' : 'von diesem Gerät'} gelöscht. Das lässt sich nicht rückgängig machen.${s.account ? '' : ' Nur eine Sicherung hilft dann noch.'}`;
+const lostWords = (s: State) => `Aufzeichnung und Auswertung werden ${s.account ? 'auf dem Server und auf allen deinen Geräten' : 'von diesem Gerät'} gelöscht. Das lässt sich nicht rückgängig machen.${s.account ? '' : ' Nur eine Sicherung hilft dann noch.'}`;
 
 function HorseSheet({ s, horse, onClose }: { s: State; horse: Horse; onClose: () => void }) {
   const [name, setName] = useState(horse.name), [sure, setSure] = useState(false), n = everyRide(s.rides.filter((r) => r.horse === horse.id)).length;
@@ -87,7 +87,7 @@ function HorseSheet({ s, horse, onClose }: { s: State; horse: Horse; onClose: ()
       <button className="button">Speichern</button>
       <button type="button" className="button plain" onClick={() => setSure(true)}>Pferd löschen</button>
     </form> : <>
-      <p>{horse.name} und die Ereignisse werden {s.account ? 'bei allen im Stall ' : ''}gelöscht.{n > 0 && ` Was soll mit ${n === 1 ? 'dem Ritt' : `den ${n} Ritten`} geschehen?`}</p>
+      <p>{horse.name} und die Ereignisse werden {s.account ? 'auf allen deinen Geräten ' : ''}gelöscht.{n > 0 && ` Was soll mit ${n === 1 ? 'dem Ritt' : `den ${n} Ritten`} geschehen?`}</p>
       {n > 0 && <button type="button" className="button danger" onClick={() => remove(true)}>{count(n)} mitlöschen</button>}
       <button type="button" className={n ? 'button plain' : 'button danger'} onClick={() => remove(false)}>{n ? `${count(n)} ohne Pferd behalten` : 'Endgültig löschen'}</button>
       <button type="button" className="link" onClick={() => setSure(false)}>Abbrechen</button>

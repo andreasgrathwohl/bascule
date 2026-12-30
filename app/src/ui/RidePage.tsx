@@ -18,12 +18,11 @@ export function RidePage({ s, id, part }: { s: State; id: string; part: string }
   const ready = ride?.state === 'ready', version = ride?.version;
   useEffect(() => { if (ready) void loadAnalysis(id).then((v) => { setA(v); setMissing(!v); }, () => setMissing(true)); }, [id, ready, version]);
   if (!ride) return <main><div className="top"><Back to="#/">Pferde</Back></div><h1 className="section">Diesen Ritt gibt es nicht mehr.</h1></main>;
-  const rider = s.account && s.account.members.length > 1 && s.account.members.find((m) => m.id === ride.rider)?.name;
   const lost = ride.headline === 'Die Aufzeichnung fehlt.';
   return <main className="wide">
     <header className="ride-head">
       <div className="top"><Back to={`#/pferd/${horse?.id ?? LOOSE}`}>{horse?.name ?? 'Ohne Pferd'}</Back>
-        <p className="muted"><strong className="sport">{SPORT[ride.sport]}</strong> {day(ride.start)} {time(ride.start)}{rider && `, ${rider}`}</p>
+        <p className="muted"><strong className="sport">{SPORT[ride.sport]}</strong> {day(ride.start)} {time(ride.start)}</p>
         {ride.archived && <span className="tag">Archiv</span>}
         {ride.example && <span className="tag beside">Beispiel, kein echter Ritt</span>}
         <button type="button" className="link" onClick={() => setMenu(true)}>Ändern</button></div>
@@ -44,11 +43,10 @@ function EditSheet({ ride, s, onClose }: { ride: Ride; s: State; onClose: () => 
   const [sure, setSure] = useState(false);
   return <Sheet title={`Ritt: ${day(ride.start)} ${time(ride.start)}`} onClose={onClose}>
     <label className="small">Pferd<select value={ride.horse ?? ''} onChange={(e) => void changeRide(ride.id, { horse: e.target.value || null })}><option value="">Keins</option>{s.horses.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}</select></label>
-    {s.account && s.account.members.length > 1 && !ride.example && <label className="small">Geritten von<select value={ride.rider ?? ''} onChange={(e) => void changeRide(ride.id, { rider: e.target.value })}>{!s.account.members.some((m) => m.id === ride.rider) && <option value={ride.rider ?? ''}>Unbekannt</option>}{s.account.members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
     <div><p className="small" style={{ marginBottom: 4 }}>Sportart</p><Segments label="Sportart" options={[[1, 'Dressur'], [2, 'Springen'], [3, 'Gelände']]} value={ride.sport} onPick={(v) => { swap(`/ritt/${ride.id}`); void changeRide(ride.id, { sport: v as Sport }); }} />
       <p className="small muted" style={{ marginTop: 6 }}>Verglichen wird der Ritt nur mit früheren Ritten derselben Sportart.</p></div>
     <button type="button" className="button" onClick={onClose}>Fertig</button>
-    {sure ? <><p>Aufzeichnung und Auswertung werden {s.account && !ride.example ? 'auf dem Server und auf allen Geräten im Stall' : 'von diesem Gerät'} gelöscht. Das lässt sich nicht rückgängig machen.</p>
+    {sure ? <><p>Aufzeichnung und Auswertung werden {s.account && !ride.example ? 'auf dem Server und auf allen deinen Geräten' : 'von diesem Gerät'} gelöscht. Das lässt sich nicht rückgängig machen.</p>
       <button type="button" className="button danger" onClick={() => { go(ride.horse ? `/pferd/${ride.horse}` : '/'); void removeRides([ride.id]); }}>Endgültig löschen</button></>
       : <div className="pair-buttons"><button type="button" className="button plain" onClick={() => { void archiveRides([ride.id], !ride.archived); onClose(); }}>{ride.archived ? 'Aus dem Archiv holen' : 'Archivieren'}</button><button type="button" className="button plain" onClick={() => setSure(true)}>Ritt löschen</button></div>}
   </Sheet>;

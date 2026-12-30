@@ -31,8 +31,6 @@ export interface Ride {
   example?: boolean;
   /** Vom iPhone statt vom Sensor aufgenommen, und wo es steckte. Verglichen wird nur Gleiches mit Gleichem. */
   source?: Place;
-  /** Konto auf dem eigenen Server: wer geritten ist */
-  rider?: string;
   /** Vom Server gemeldet, die Aufzeichnung ist noch nicht hier. Nur bei loading */
   remote?: boolean;
   version?: number;
@@ -47,4 +45,4 @@ export interface Ride {
   removed?: boolean;
 }
 
-export interface Library { format: 1; horses: Horse[]; rides: Ride[]; plans?: Plan[]; trainings?: Training[]; /** Gemeinsamer Stand mit dem Server */ shared?: { stable: string; since: number; base: Record<string, { rev: number; data: Record<string, unknown> | null }> } }
+export interface Library { format: 1; horses: Horse[]; rides: Ride[]; plans?: Plan[]; trainings?: Training[]; /** Zuletzt mit dem Server abgeglichener Stand */ shared?: { stable: string; since: number; base: Record<string, { rev: number; data: Record<string, unknown> | null }> } }

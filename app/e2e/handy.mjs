@@ -54,7 +54,7 @@ async function walk(name, viewport) {
   if (!list) await page.getByRole('link', { name: 'Pferde', exact: true }).click();
   // Eigener Server: falscher Schlüssel wird erklärt, der richtige gespeichert
   await page.goto(`${url}#/einstellungen`); await page.getByRole('button', { name: 'Server eintragen' }).click(); await page.getByLabel('Adresse').fill('bascule.example.de/'); await page.getByLabel('Schlüssel zum Senden').fill('falsch'); await page.getByRole('button', { name: 'Prüfen und speichern' }).click(); await page.getByText('Der Schlüssel stimmt nicht.').waitFor(); await shot('25-server'); await sound('Server');
-  await page.getByLabel('Schlüssel zum Senden').fill('richtig'); await page.getByRole('button', { name: 'Prüfen und speichern' }).click(); await page.getByText('an bascule.example.de, samt Ort').waitFor(); assert.equal(await page.evaluate(() => localStorage.getItem('server')), 'https://bascule.example.de'); await shot('26-server'); await sound('Einstellungen'); await page.goto(`${url}#/`);
+  await page.getByLabel('Schlüssel zum Senden').fill('richtig'); await page.getByRole('button', { name: 'Prüfen und speichern' }).click(); await page.getByText('an bascule.example.de, samt Ort').waitFor(); assert.equal(await page.evaluate(() => localStorage.getItem('server')), 'https://bascule.example.de'); await shot('26-server'); await sound('Einstellungen'); await page.goto(`${url}#/${list ? 'sensor' : ''}`);
   // Aufnehmen, am Reiter
   await page.getByRole('button', { name: 'Mit dem iPhone aufnehmen' }).click(); await page.locator('dialog select').selectOption({ label: 'Luna' }); await shot('21-iphone'); await sound('Blatt iPhone');
   await page.getByRole('button', { name: 'Aufnahme starten' }).click();

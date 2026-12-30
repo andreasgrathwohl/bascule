@@ -103,7 +103,7 @@ final class RideWriter {
             try flush()
             let ticks = UInt32(truncatingIfNeeded: Int64((now / Self.tick).rounded()))
             var d = Data()
-            d.put(UInt32(next)); d.put(ticks); d.put(ticks); d.put(UInt64(now))
+            d.put(UInt32(next)); d.put(ticks); d.put(ticks); d.put(UInt32(0)); d.put(UInt64(now))
             try put(4, d)
             clock = next + Int(Self.rate)
         }

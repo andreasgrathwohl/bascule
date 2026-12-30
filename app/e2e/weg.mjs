@@ -13,6 +13,7 @@ const server = await preview({ preview: { port: 4179 }, logLevel: 'error' }), ur
 const browser = await chromium.launch();
 async function walk(name, viewport) {
   const page = await (await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' })).newPage();
+  await page.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('bascule.ohneKonto', '1'); });
   // Am großen Tablet nur der Bildschirm: Ein Ganzseiten-Bild verstellt kurz die Breite und damit das Layout.
   const errors = [], shot = async (n) => { if (out) await page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage: viewport.width < 1040 }); };
   page.setDefaultTimeout(8000);
@@ -165,6 +166,7 @@ async function walk(name, viewport) {
   assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(11, 17, 34)');
   const path = await file.path();
   const other = await (await browser.newContext({ viewport, deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' })).newPage();
+  await other.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('bascule.ohneKonto', '1'); });
   other.setDefaultTimeout(8000); other.on('pageerror', (e) => errors.push(e.message));
   await other.goto(`${url}#/sicherung`);
   await other.getByLabel('Sicherungsdatei').setInputFiles(path);

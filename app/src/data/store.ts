@@ -30,7 +30,7 @@ export interface SensorView {
   progress: { ride: number; index: number; count: number; share: number } | null;
   error: string | null;
 }
-export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; plans: TrainingPlan[]; trainings: Training[]; busy: string | null; sensor: SensorView; live: LiveState | null; phone: PhoneRide | null; backup: BackupState; account: Account | null }
+export interface State { loaded: boolean; error: string | null; horses: Horse[]; rides: Ride[]; plans: TrainingPlan[]; trainings: Training[]; busy: string | null; sensor: SensorView; live: LiveState | null; phone: PhoneRide | null; backup: BackupState; account: Account | null; /** bewusst ohne Konto */ alone: boolean }
 /** Angemeldet am eigenen Server. ended: Die Anmeldung gilt nicht mehr */
 export interface Account extends About { at: string; busy: boolean; /** Ritte, die noch übertragen werden */ left: number; last: number; error: string | null; ended: boolean }
 /** Laufende Aufnahme mit dem iPhone. place: Standort erlaubt, sonst ohne Tempo und nur bei offener App */
@@ -40,7 +40,7 @@ export interface BackupState { phase: 'idle' | 'save' | 'restore'; share: number
 const IDLE: BackupState = { phase: 'idle', share: 0, note: null, error: null };
 
 const OFF: SensorView = { phase: 'off', name: '', example: false, status: null, fresh: [], progress: null, error: null };
-let state: State = { loaded: false, error: null, horses: [], rides: [], plans: TEMPLATES, trainings: [], busy: null, sensor: OFF, live: null, phone: null, backup: IDLE, account: null };
+let state: State = { loaded: false, error: null, horses: [], rides: [], plans: TEMPLATES, trainings: [], busy: null, sensor: OFF, live: null, phone: null, backup: IDLE, account: null, alone: globalThis.localStorage?.getItem('bascule.ohneKonto') === '1' };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((f) => f()); };
 const setSensor = (patch: Partial<SensorView>) => set({ sensor: { ...state.sensor, ...patch } });
@@ -451,12 +451,16 @@ async function clearDevice() {
 async function openLogin(at: string, l: Login) {
   await files.writeText(ACCOUNT, JSON.stringify({ at, ...l, last: 0 }));
   localStorage.setItem(SERVER, at);
+  withoutAccount(false);
   server = new Server(at, l.token);
   set({ account: { at, me: l.me, others: l.others, stable: l.stable, busy: false, left: 0, last: 0, error: null, ended: false } });
   // Damit Aufnahmen schon beim Reiten ankommen. Klappt es nicht, holt der Abgleich sie später nach.
   if (hasPhone()) await phone.server({ address: at, key: l.token }).catch(console.error);
   void syncNow();
 }
+
+/** Beim ersten Öffnen gewählt; gilt, bis sich jemand anmeldet. */
+export function withoutAccount(yes = true) { if (yes) localStorage.setItem('bascule.ohneKonto', '1'); else localStorage.removeItem('bascule.ohneKonto'); set({ alone: yes }); }
 
 export type Proof = { email: string; password: string } | 'apple';
 const proofFor = async (s: Server, p: Proof): Promise<{ body: { email: string; password: string } | { apple: AppleProof }; name: string }> => {

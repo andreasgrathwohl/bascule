@@ -49,7 +49,10 @@ async function walk(name, viewport) {
     assert.deepEqual(await page.$$eval('button, a, select, input:not([type=checkbox]), label.check', (l) => l.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent || e.tagName)), [], `${name}: ${where}, zu kleine Tippflächen`);
     assert.deepEqual(await page.evaluate(paleText), [], `${name}: ${where}, zu blass`);
   };
-  await page.goto(url);
+  // Das Erste ist die Anmeldung; ohne Konto geht es weiter und bleibt auch nach dem Neuladen so.
+  await page.goto(url); await page.getByRole('button', { name: 'Anmelden', exact: true }).waitFor(); assert.equal(await page.locator('nav').count(), 0); await page.waitForTimeout(300); await shot('19-anfang'); await sound('Anfang');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `${name}: Anfang ist länger als der Bildschirm`);
+  await page.getByRole('button', { name: 'Ohne Konto weiter' }).click(); await page.getByRole('button', { name: 'Pferd anlegen' }).waitFor(); await page.reload();
   await page.getByRole('button', { name: 'Pferd anlegen' }).click(); await page.getByLabel('Name').fill('Luna'); await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await page.getByRole('link', { name: 'Sensor', exact: true }).click(); await shot('20-sensor'); await sound('Sensor');
   if (!list) await page.getByRole('link', { name: 'Pferde', exact: true }).click();

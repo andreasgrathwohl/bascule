@@ -361,6 +361,12 @@ div.pieces { min-height: 28px; }
 .member { min-height: 52px; border-top: 1px solid var(--field); }
 .member:first-child { border-top: 0; }
 .code { font-weight: 700; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+/* Das Erste in der App: Anmelden */
+.start { min-height: 100dvh; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); }
+.start header { display: flex; align-items: center; gap: 14px; }
+.start img { border-radius: 15px; }
+.start .section { padding: 0; margin: 0; }
+.start .button { max-width: none; }
 .gate { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 20px; }
 .list-head { gap: 16px; }
 .list-head h2 { flex: 1; }

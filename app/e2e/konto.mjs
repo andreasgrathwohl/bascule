@@ -47,7 +47,7 @@ const button = (d, name) => d.page.getByRole('button', { name, exact: true });
 try {
   const [a, b] = await Promise.all([device('konto-tablet', { width: 1194, height: 834 }), device('konto-handy', { width: 390, height: 844 }, 'apfel-ben')]);
   // Anna spielt einen Ritt ein, noch ohne Konto, und registriert sich dann mit E-Mail
-  await a.page.goto(`${url}#/sicherung`); await a.page.getByLabel('Sicherungsdatei').setInputFiles(file); await button(a, '1 Ritt einspielen').click(); await a.page.getByText('1 Ritt eingespielt.').waitFor();
+  await a.page.goto(`${url}#/sicherung`); await button(a, 'Ohne Konto weiter').click(); await a.page.getByLabel('Sicherungsdatei').setInputFiles(file); await button(a, '1 Ritt einspielen').click(); await a.page.getByText('1 Ritt eingespielt.').waitFor();
   await a.page.getByRole('link', { name: 'Mehr' }).click(); await a.page.getByLabel('Einladung').fill(`${at}/AAAAA-BBBBB`); await a.page.getByLabel('Dein Name').fill('Anna'); await a.page.getByLabel('E-Mail-Adresse').fill('anna@example.de'); await a.page.getByLabel('Passwort').fill(PASS);
   assert.equal(await a.page.getByText('Mit Apple').count(), 0, 'ohne iPhone kein Apple');
   await button(a, 'Registrieren').last().click(); await a.page.getByText('Die Einladung stimmt nicht').waitFor(); await a.see('1-registrieren');
@@ -56,7 +56,7 @@ try {
   await button(a, 'Jemanden einladen').click(); await button(a, 'Einladung erzeugen').click(); const code = await a.page.locator('.code').innerText(); await a.see('3-einladung'); await a.page.keyboard.press('Escape');
   // Annas Handy: anmelden, Pferd und Ritt sind da, ausgewertet auf dem Gerät
   const enter = async (d, password) => { await d.to('/konto'); const tab = d.page.getByRole('group', { name: 'Konto' }).getByRole('button', { name: 'Anmelden' }); await tab.click(); await d.page.getByLabel('Server').fill(at); await d.page.getByLabel('E-Mail-Adresse').fill('anna@example.de'); await d.page.getByLabel('Passwort').fill(password); await button(d, 'Anmelden').last().click(); };
-  await b.page.goto(url); await enter(b, 'ganz falsch'); await b.page.getByText('E-Mail-Adresse oder Passwort stimmt nicht.').waitFor(); await b.see('4-anmelden'); await enter(b, PASS); await b.page.getByText('Zuletzt abgeglichen').waitFor(); await b.see('2-konto');
+  await b.page.goto(url); await button(b, 'Registrieren').waitFor(); await b.see('0-anfang'); await button(b, 'Anmelden').click(); await enter(b, 'ganz falsch'); await b.page.getByText('E-Mail-Adresse oder Passwort stimmt nicht.').waitFor(); await b.see('4-anmelden'); await enter(b, PASS); await b.page.getByText('Zuletzt abgeglichen').waitFor(); await b.see('2-konto');
   await button(b, 'Jetzt abgleichen').waitFor(); await b.page.locator('a.member', { hasText: 'Luna' }).click(); await b.page.locator('a.ride-row').first().click(); await b.page.locator('.tabs').waitFor();
   // Im Konto angelegtes Pferd erscheint auf dem anderen Gerät
   await b.to('/konto'); await button(b, 'Pferd anlegen').click(); await b.page.getByLabel('Name').fill('Max'); await button(b, 'Anlegen').click(); await b.page.getByRole('link', { name: 'Max' }).waitFor(); await b.see('3-pferde'); await b.sync(); await a.sync(); await a.to('/'); await a.page.locator('option', { hasText: 'Max' }).waitFor({ state: 'attached' });
@@ -71,7 +71,7 @@ try {
   await b.to('/ritt/geraet-5'); await button(b, 'Ändern').click(); await button(b, 'Ritt löschen').click(); await b.page.getByText('auf allen deinen Geräten').waitFor(); await button(b, 'Endgültig löschen').click(); await b.sync(); await a.sync();
   await a.to('/ritt/geraet-5'); await a.page.getByText('Diesen Ritt gibt es nicht mehr.').waitFor();
   // Abmelden lässt alles da. Ben registriert sich danach am selben Handy mit Apple: Annas Pferde kommen nicht in sein Konto.
-  await b.to('/konto'); await button(b, 'Abmelden oder Konto löschen').click(); await button(b, 'Abmelden').click(); await button(b, 'Anmelden').last().waitFor(); await b.to('/'); await b.page.locator('a.card', { hasText: 'Luna' }).waitFor();
+  await b.to('/konto'); await button(b, 'Abmelden oder Konto löschen').click(); await button(b, 'Abmelden').click(); await button(b, 'Ohne Konto weiter').waitFor(); await b.see('5-abgemeldet'); await button(b, 'Ohne Konto weiter').click(); await b.to('/'); await b.page.locator('a.card', { hasText: 'Luna' }).waitFor();
   await b.to('/konto'); await button(b, 'Registrieren').click(); await b.page.getByLabel('Einladung').fill(`Einladung zu Bascule: ${code}`); await b.page.getByLabel('Dein Name').fill('Ben'); await b.see('1-registrieren'); await button(b, 'Mit Apple registrieren').click();
   await b.page.getByRole('heading', { name: 'Daten eines anderen Kontos' }).waitFor(); await b.see('5-anderes'); await button(b, 'Vom Gerät entfernen').click(); await b.page.getByText('Angemeldet mit Apple').waitFor(); assert.equal(await b.page.getByText('Jemanden einladen').count(), 0); await b.page.getByText('Zuletzt abgeglichen').waitFor(); await b.see('6-ben');
   await b.to('/'); await b.page.getByText('Leg zuerst ein Pferd an.').waitFor(); await a.sync(); await a.page.getByText('Ben', { exact: true }).waitFor(); await a.see('5-konten'); await a.to('/'); await a.page.locator('option', { hasText: 'Luna' }).waitFor({ state: 'attached' });

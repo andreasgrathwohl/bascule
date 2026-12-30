@@ -12,9 +12,10 @@ export function AccountPage({ s }: { s: State }) {
   return <main className="wide"><MoreTabs now="konto" /><h1 className="hidden">Konto</h1>{s.account && !s.account.ended ? <Signed a={s.account} s={s} /> : <Entry ended={s.account} />}</main>;
 }
 
-type Way = 'login' | 'new' | 'code';
-function Entry({ ended }: { ended: Account | null }) {
-  const [way, setWay] = useState<Way>(ended || lastServer() ? 'login' : 'new'), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [left, setLeft] = useState<Leftover | null>(null);
+export type Way = 'login' | 'new' | 'code';
+/** first: am Anfang der App, wo „Ohne Konto weiter“ darunter steht */
+export function Entry({ ended, first }: { ended: Account | null; first?: Way }) {
+  const [way, setWay] = useState<Way>(first ?? (ended || lastServer() ? 'login' : 'new')), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [left, setLeft] = useState<Leftover | null>(null);
   const run = async (f: () => Promise<Leftover | null | void>) => { setBusy(true); setError(null); try { setLeft((await f()) ?? null); } catch (e) { if (said(e) !== 'Abgebrochen.') setError(said(e)); } setBusy(false); };
   const pick = (w: Way) => { setWay(w); setError(null); };
   const send = (form: HTMLFormElement, apple: boolean) => {
@@ -41,7 +42,7 @@ function Entry({ ended }: { ended: Account | null }) {
     </form>
     {way === 'login' && <button type="button" className="link" onClick={() => pick('code')}>Passwort vergessen</button>}
     {way === 'code' && <button type="button" className="link" onClick={() => pick('login')}>Zurück zum Anmelden</button>}
-    {way === 'new' && <p className="small muted">Ohne Konto funktioniert die App weiter, nur bleibt dann alles auf diesem Gerät.</p>}
+    {way === 'new' && !first && <p className="small muted">Ohne Konto funktioniert die App weiter, nur bleibt dann alles auf diesem Gerät.</p>}
     {left && <Sheet title="Daten eines anderen Kontos" onClose={() => { void left.stop(); setLeft(null); }}>
       <p>Auf diesem Gerät liegen noch Pferde und Ritte, die mit einem anderen Konto abgeglichen wurden.</p>
       <button type="button" className="button" disabled={busy} onClick={() => void run(() => left.go(false))}>Vom Gerät entfernen</button>
@@ -86,7 +87,7 @@ function InviteSheet({ member, onClose }: { member: Member | null; onClose: () =
   const [text, setText] = useState(''), [note, setNote] = useState(''), [busy, setBusy] = useState(false);
   const make = async () => { setBusy(true); setNote(''); try { setText(await invite(member?.id)); } catch (e) { setNote(said(e)); } setBusy(false); };
   const give = async () => {
-    const m = member ? `Neues Passwort für Bascule: in der App unter Mehr, Konto, Anmelden, „Passwort vergessen“ eintragen: ${text}` : `Einladung zu Bascule: in der App unter Mehr, Konto, Registrieren eintragen: ${text}`;
+    const m = member ? `Neues Passwort für Bascule: in der App Anmelden wählen, dann „Passwort vergessen“, und eintragen: ${text}` : `Einladung zu Bascule: in der App Registrieren wählen und eintragen: ${text}`;
     try { if (navigator.share) await navigator.share({ text: m }); else { await navigator.clipboard.writeText(text); setNote('Kopiert.'); } } catch (e) { if ((e as Error).name !== 'AbortError') setNote('Das Teilen ging nicht. Schreib den Code ab.'); }
   };
   return <Sheet title={member ? `Neues Passwort für ${member.name}` : 'Jemanden einladen'} onClose={onClose}>

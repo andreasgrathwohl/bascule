@@ -15,7 +15,7 @@ einen Public Hostname mit Service `http://bascule:8080` anlegen. **Keine Access-
 ## Das erste Konto
 
 Solange es kein Konto gibt, steht im Protokoll (`docker logs bascule`) eine Einladung wie `https://mein.server.de/ABCDE-FGHJK`.
-In der App unter Mehr, Konto, Registrieren eintragen und mit Apple oder E-Mail und Passwort anmelden. Sie gilt einmal.
+In der App gleich beim Öffnen Registrieren wählen (später unter Mehr, Konto), eintragen und mit Apple oder E-Mail und Passwort anmelden. Sie gilt einmal.
 Dieses Konto verwaltet den Server: Nur es kann andere einladen. Ohne Einladung kann sich niemand registrieren.
 
 **Passwort vergessen:** Das verwaltende Konto erzeugt unter Mehr, Konto einen Code. Hat es selbst sein Passwort vergessen:

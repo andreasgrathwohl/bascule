@@ -42,6 +42,7 @@ async function swipes(page) {
 }
 async function walk(name, viewport) {
   const page = await (await browser.newContext({ viewport, hasTouch: true, deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' })).newPage(), errors = [], long = [], list = viewport.width >= 1040;
+  await page.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('bascule.ohneKonto', '1'); });
   page.setDefaultTimeout(8000); page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   const shot = async (n) => { if (out) await page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage: !list }); }, pale = () => page.evaluate(paleText);
   const fits = async (where) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: ${where} ist breiter als der Bildschirm`);

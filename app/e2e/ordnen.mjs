@@ -25,6 +25,7 @@ const app = await preview({ preview: { port: 4192 }, logLevel: 'error' }), url =
 
 async function walk(name, viewport, colorScheme) {
   const page = await (await browser.newContext({ viewport, colorScheme, hasTouch: true, deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' })).newPage(), errors = [], list = viewport.width >= 1040;
+  await page.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('bascule.ohneKonto', '1'); });
   page.setDefaultTimeout(10_000); page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.addInitScript(() => { window.basculeApple = { signIn: async () => { throw new Error(); }, lockKind: async () => ({ kind: 'Face ID' }), unlock: async () => { if (localStorage.getItem('fremd')) throw new Error('Nicht entsperrt.'); } }; });
   const see = async (n) => {

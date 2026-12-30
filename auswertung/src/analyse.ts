@@ -13,7 +13,7 @@ export { COURSE_LIMITS } from './course.ts';
 export { RHYTHM_LIMITS } from './rhythm.ts';
 
 /** Fassung der Rechenwege. Verglichen werden nur Ritte derselben Fassung. */
-export const ANALYSIS_VERSION = 6;
+export const ANALYSIS_VERSION = 7;
 
 export const LEVEL_S = 5;
 
@@ -42,6 +42,7 @@ export function analyse(raw: RawRide): Analysis {
     for (const h of hands) table[g.value][h.value] += Math.max(0, Math.min(g.to, h.to) - Math.max(g.from, h.from));
   }
   const rhythm: Analysis['rhythm'] = {}, movement: Analysis['movement'] = {};
-  for (const g of ['walk', 'trot', 'canter'] as const) { const r = summarize(strides, g); if (r) rhythm[g] = r; const m = body ? undefined : measureMovement(s, strides, g); if (m) movement[g] = m; }
-  return { duration: s.n / FS, missing: s.valid.reduce((a, v) => a + (v ? 0 : 1), 0) / FS, gaits, hands, handChanges: changes, table, strides, rhythm, movement, jumps, course: measureCourse(raw, s.n / FS, gaits, strides, jumps), ...lead, level: level(s) };
+  for (const g of ['walk', 'trot', 'canter'] as const) { const r = summarize(strides, g); if (r) rhythm[g] = body && g === 'walk' ? { ...r, losses: [] } : r; const m = body ? undefined : measureMovement(s, strides, g); if (m) movement[g] = m; }
+  const away = raw.away && { seconds: raw.away.reduce((n, [a, b]) => n + b - a, 0), missing: raw.away.reduce((n, [a, b]) => { for (let i = Math.max(0, Math.round(a * FS)); i < Math.min(s.n, b * FS); i++) if (!s.valid[i]) n += 1 / FS; return n; }, 0) };
+  return { ...(away && { away }), duration: s.n / FS, missing: s.valid.reduce((a, v) => a + (v ? 0 : 1), 0) / FS, gaits, hands, handChanges: changes, table, strides, rhythm, movement, jumps, course: measureCourse(raw, s.n / FS, gaits, strides, jumps), ...lead, level: level(s) };
 }

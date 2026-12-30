@@ -24,12 +24,13 @@ export function Hands({ a }: { a: Analysis }) {
 }
 
 const CLIP = 0.14, LIMIT = 0.06;
-export function Beat({ a, gait, jump }: { a: Analysis; gait: Moving; jump: (s: number) => void }) {
+export function Beat({ a, gait, jump, rider }: { rider: boolean; a: Analysis; gait: Moving; jump: (s: number) => void }) {
   const r = a.rhythm[gait], own = useMemo(() => a.strides.filter((s) => s.gait === gait && s.deviation !== null), [a, gait]), sides = useMemo(() => steadyByHand(a, gait), [a, gait]);
   if (!r) return null;
   const y = (d: number) => 50 - Math.max(-CLIP, Math.min(CLIP, d)) * 250, name = gait === 'canter' ? 'Galoppsprüngen' : gait === 'trot' ? 'Tritten' : 'Schritten';
   return <section className="section"><h2>Takt</h2>
     <p className="lead">{Math.round(r.steady * 100)} von 100 {name} im Takt{sides.left !== null && sides.right !== null && Math.abs(sides.left - sides.right) >= 0.02 ? `, links ${german(sides.left * 100, 0)}, rechts ${german(sides.right * 100, 0)}` : sides.left !== null && sides.right !== null ? ', auf beiden Händen gleich' : ''}.</p>
+    {rider && gait === 'walk' && <p className="small muted">Unsicher: Im Schritt überdecken deine eigenen Bewegungen den Takt des Pferds.</p>}
     <Chart height={116} label="Abweichung jedes Tritts vom eigenen Takt über die Zeit">{(w) => {
       const x = (t: number) => 4 + (t / a.duration) * (w - 8), gap = (w - 8) / 110;
       let last = -Infinity;
@@ -56,6 +57,6 @@ export function Values({ ride, gait, before }: { ride: Ride; gait: Moving; befor
     })}
     {ride.sport === 1 && <div className="metric quiet"><span className="what">Hinterhand<small>nicht messbar</small></span><p className="small muted">Untertritt und Last auf der Hinterhand spürt ein Sensor am Gurt nicht. Dafür bräuchte es Sensoren an den Hinterbeinen.</p></div>}
     {m[`${gait}.speed`] === undefined && <p className="small muted" style={{ marginTop: 10 }}>Tempo in m/min gibt es nur mit GPS, also draußen.</p>}
-    <p className="small muted" style={{ marginTop: 10 }}>{some ? `Blaues Feld: üblicher Bereich aus den letzten ${Math.min(before.length, COMPARE.rides)} vergleichbaren Ritten.` : ride.horse && left > 0 ? `Noch ${left} ${left === 1 ? 'Ritt' : 'Ritte'} bis zum Vergleich mit dem Üblichen.` : 'Noch kein Vergleich mit dem Üblichen.'} Die Rechnung ist noch an keinem echten Pferd geprüft.</p>
+    <p className="small muted" style={{ marginTop: 10 }}>{some ? `Blaues Feld: üblicher Bereich aus den letzten ${Math.min(before.length, COMPARE.rides)} vergleichbaren Ritten.` : ride.horse && left > 0 ? `Noch ${left} ${left === 1 ? 'Ritt' : 'Ritte'} bis zum Vergleich mit dem Üblichen.` : 'Noch kein Vergleich mit dem Üblichen.'} {ride.source === 'rider' ? 'Gangart und Takt sind an einem echten Ritt abgeglichen, aber noch nicht mit Video.' : 'Die Rechnung ist noch an keinem echten Pferd geprüft.'}</p>
   </section>;
 }

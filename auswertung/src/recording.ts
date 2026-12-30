@@ -3,7 +3,7 @@ import type { Place, RawRide } from './types.ts';
 
 export const PAGE = 2048, HEAD = 32;
 const MAGIC = 0x50435342;
-export const EVENTS: Record<number, string> = { 1: 'Proben fehlen', 2: 'Puffer übergelaufen', 3: 'Seiten verworfen', 4: 'Ende', 5: 'Markierung', 6: 'Bewegungssensor neu gestartet' };
+export const EVENTS: Record<number, string> = { 1: 'Proben fehlen', 2: 'Puffer übergelaufen', 3: 'Seiten verworfen', 4: 'Ende', 5: 'Markierung', 6: 'Bewegungssensor neu gestartet', 7: 'App im Hintergrund', 8: 'App wieder offen' };
 
 const TABLE = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
 export function crc32(data: Uint8Array, crc = 0): number {
@@ -125,6 +125,13 @@ export function rides(buf: Uint8Array, step = PAGE) {
 export function toRaw(ride: Recording): RawRide {
   const t = timeline(ride), raw: RawRide = { rate: t?.rate ?? ride.meta?.odr ?? 480, index: ride.index, acc: ride.acc, gyro: ride.gyro, high: ride.highG }, place = placeOf(ride.meta?.role);
   if (place) raw.phone = place;
+  if (place && ride.index.length) {
+    const end = ride.index[ride.index.length - 1], away: [number, number][] = [];
+    let from: number | null = null;
+    for (const e of ride.events) { if (e.code === 7) from ??= e.index; else if (e.code === 8 && from !== null) { away.push([from, e.index]); from = null; } }
+    if (from !== null) away.push([from, end]);
+    raw.away = away.map(([a, b]) => [(a - ride.index[0]) / raw.rate, (b - ride.index[0]) / raw.rate]);
+  }
   if (t && ride.index.length) {
     const start = t.at(ride.index[0]);
     raw.speed = ride.gnss.filter((g) => g.fix >= 3 && g.sAcc < (place ? 1.5 : 1)).map((g) => ({ t: (g.rxUs - start) / 1e6, v: Math.hypot(g.velN, g.velE) * 60 }));

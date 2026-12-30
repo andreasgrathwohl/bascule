@@ -77,6 +77,15 @@ final class RideWriter {
         try put(5, d)
     }
 
+    /// Ereignis, Nummern in recording.ts. Nach der Uhr, nicht nach der letzten Probe: Die kann in einer Lücke lange her sein.
+    func note(_ code: UInt16, time: Double) throws {
+        guard let start = begin else { return }
+        let s = max(0, time - start)
+        var d = Data()
+        d.put(UInt64(Self.base + s * 1e6)); d.put(code); d.put(UInt16(0)); d.put(UInt32(0)); d.put(UInt32(s * Self.rate))
+        try put(7, d)
+    }
+
     func finish() throws {
         guard begin != nil else { return }
         try flush()

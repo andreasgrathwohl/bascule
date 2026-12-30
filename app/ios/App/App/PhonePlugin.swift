@@ -22,12 +22,20 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
     private let queue: OperationQueue = { let q = OperationQueue(); q.maxConcurrentOperationCount = 1; q.qualityOfService = .userInitiated; return q }()
     private var writer: RideWriter?, file: FileHandle?, name = "", failure: String?
     private var waiting: [[Double]] = [], first = 0, speed: Double?, speedAt = 0.0
+    /// App nicht zu sehen: Das Livebild sammelt hier (je Wert vier Bytes, 5 MB je Stunde) und wird beim Öffnen nachgereicht.
+    private var away = false, missed: [Float] = [], missedFirst = 0
+    /// Letzte Messung und letzter Neustart des Bewegungssensors
+    private var moved = 0.0, restarted = 0.0
+    /// Hält die Aufnahme ab iOS 17 im Hintergrund am Leben (CLBackgroundActivitySession)
+    private var session: AnyObject?
 
     private let sender = Sender(folder: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0])
 
     override func load() {
         sender.resume()
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { [weak self] _ in self?.sender.resume() }
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil) { [weak self] _ in self?.hide() }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in self?.reveal() }
         DispatchQueue.main.async {
             let p = CLLocationManager()
             p.delegate = self
@@ -70,7 +78,8 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
                 let file = try FileHandle(forWritingTo: url)
                 let w = RideWriter(session: UInt32(truncatingIfNeeded: session), sport: sport, role: role, unixMs: Date().timeIntervalSince1970 * 1000) { [weak self] in try file.write(contentsOf: $0); self?.sender.more() }
                 w.live = { [weak self] in self?.show($0, $1) }
-                self.file = file; self.writer = w; self.name = name; self.failure = nil; self.waiting = []; self.speed = nil
+                self.file = file; self.writer = w; self.name = name; self.failure = nil; self.waiting = []; self.speed = nil; self.missed = []
+                self.moved = ProcessInfo.processInfo.systemUptime; self.restarted = self.moved
                 self.sender.begin(name)
             } catch { call.reject("Die Aufnahme lässt sich nicht anlegen: \(error.localizedDescription)"); return }
             DispatchQueue.main.async { self.listen(); call.resolve() }
@@ -80,15 +89,60 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
     private func listen() {
         if let p = places, p.authorizationStatus == .authorizedAlways || p.authorizationStatus == .authorizedWhenInUse {
             p.allowsBackgroundLocationUpdates = true
+            p.showsBackgroundLocationIndicator = true
+            if #available(iOS 17.0, *) { session = CLBackgroundActivitySession() }
             p.startUpdatingLocation()
         }
+        measure()
+    }
+
+    private func measure() {
         motion.deviceMotionUpdateInterval = 0.01
         motion.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: queue) { [weak self] m, _ in
             guard let self, let m, let w = self.writer else { return }
             // iOS zählt umgekehrt: Liegt das iPhone still, zeigt seine Schwerkraft nach unten.
             let a = [m.gravity.x + m.userAcceleration.x, m.gravity.y + m.userAcceleration.y, m.gravity.z + m.userAcceleration.z].map { -$0 }
             let g = [m.rotationRate.x, m.rotationRate.y, m.rotationRate.z].map { $0 * 180 / .pi }
+            self.moved = ProcessInfo.processInfo.systemUptime
             self.write { try w.add(time: m.timestamp, acc: a, gyro: g) }
+        }
+    }
+
+    /// iOS lässt die Bewegungsdaten im Hintergrund manchmal versiegen, während das GPS weiterläuft. Dann neu anstoßen.
+    private func watch() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let w = writer, now - moved > 2, now - restarted > 5 else { return }
+        restarted = now
+        write { try w.note(6, time: now) }
+        DispatchQueue.main.async {
+            // Inzwischen beendet? Dann nicht wieder einschalten.
+            self.queue.addOperation { guard self.writer != nil else { return }; DispatchQueue.main.async { self.motion.stopDeviceMotionUpdates(); self.measure() } }
+        }
+    }
+
+    private func hide() {
+        queue.addOperation {
+            guard let w = self.writer, !self.away else { return }
+            self.away = true; self.missed = []; self.waiting = []
+            self.write { try w.note(7, time: ProcessInfo.processInfo.systemUptime) }
+        }
+    }
+
+    /// Wieder zu sehen: Das Livebild bekommt alles, was es verpasst hat, in Stücken von zehn Sekunden.
+    private func reveal() {
+        queue.addOperation {
+            guard self.away else { return }
+            self.away = false
+            let all = self.missed, start = self.missedFirst
+            self.missed = []; self.waiting = []
+            guard let w = self.writer else { return }
+            self.write { try w.note(8, time: ProcessInfo.processInfo.systemUptime) }
+            self.watch()
+            for from in stride(from: 0, to: all.count, by: 3600) {
+                let part = all[from..<min(all.count, from + 3600)], values = stride(from: part.startIndex, to: part.endIndex, by: 6).map { i in part[i..<(i + 6)].map { (Double($0) * 1000).rounded() / 1000 } }
+                let data: [String: Any] = ["first": start + from / 6 * 4, "step": 4, "values": values, "seconds": w.seconds, "speed": NSNull()]
+                DispatchQueue.main.async { self.notifyListeners("live", data: data) }
+            }
         }
     }
 
@@ -96,6 +150,7 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
         let shift = ProcessInfo.processInfo.systemUptime - Date().timeIntervalSince1970
         queue.addOperation {
             guard let w = self.writer else { return }
+            self.watch()
             for l in locations {
                 let t = l.timestamp.timeIntervalSince1970 + shift
                 self.write { try w.add(PhoneFix(time: t, latitude: l.coordinate.latitude, longitude: l.coordinate.longitude, height: l.altitude, placeError: l.horizontalAccuracy, speed: l.speed, speedError: l.speedAccuracy, course: l.course)) }
@@ -118,11 +173,14 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
 
     private func end() -> [String: Any] {
         let out: [String: Any] = ["pages": writer?.pages ?? 0, "seconds": writer?.seconds ?? 0, "error": failure ?? ""]
-        writer = nil
+        writer = nil; away = false; missed = []
         try? file?.close()
         file = nil
         sender.end()
-        DispatchQueue.main.async { self.motion.stopDeviceMotionUpdates(); self.places?.stopUpdatingLocation(); self.places?.allowsBackgroundLocationUpdates = false }
+        DispatchQueue.main.async { self.motion.stopDeviceMotionUpdates(); self.places?.stopUpdatingLocation(); self.places?.allowsBackgroundLocationUpdates = false
+            if #available(iOS 17.0, *) { (self.session as? CLBackgroundActivitySession)?.invalidate() }
+            self.session = nil
+        }
         return out
     }
 
@@ -149,8 +207,16 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
         sender.test { reason in if reason.isEmpty { self.sender.state { call.resolve($0) } } else { call.reject(reason) } }
     }
 
-    // Viermal je Sekunde ans Livebild. Im Hintergrund hört niemand zu.
+    // Viermal je Sekunde ans Livebild. Im Hintergrund hört niemand zu, dann wird gesammelt.
     private func show(_ index: Int, _ v: [Double]) {
+        if away {
+            // Bei einer Lücke der Messung bleibt die Stelle leer (sechs Nullen, live.ts zählt sie als fehlend).
+            if missed.isEmpty { missedFirst = index }
+            let hole = (index - missedFirst) / 4 - missed.count / 6
+            if hole > 0 { missed.append(contentsOf: [Float](repeating: 0, count: 6 * hole)) }
+            missed.append(contentsOf: v.map { Float($0) })
+            return
+        }
         if waiting.isEmpty { first = index }
         // Nach einer Lücke neu beginnen, sonst rückten die Werte zusammen.
         if index != first + 4 * waiting.count { waiting = []; first = index }

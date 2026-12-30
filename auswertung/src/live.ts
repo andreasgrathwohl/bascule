@@ -44,10 +44,12 @@ export class LiveRide {
     if (Number.isNaN(this.base)) this.base = first;
     // Zählt der Sensor wieder von vorn, geht es ohne Lücke weiter: Die Zeiten bleiben.
     if (place(first) < this.n - FS || place(first) - this.n > LONGEST_GAP) this.base = first - (this.n * this.rate) / FS;
-    values.forEach((v, j) => {
+    values.forEach((given, j) => {
+      // Sechs Nullen schickt das iPhone, wo die Messung fehlte: So ohne Schwerkraft misst kein Sensor.
+      const v = given.some((x) => x !== 0) ? given : [];
       const at = place(first + j * step), before = this.last.at(-1);
       if (at < this.n) return;
-      const gap = at - this.n, near = gap <= 4 && before?.length ? before : null;
+      const gap = at - this.n, near = gap <= 4 && before?.length && v.length ? before : null;
       for (let k = 0; k < gap; k++) this.push(near ? near.map((x, c) => x + ((v[c] - x) * (k + 1)) / (gap + 1)) : []);
       this.push(v);
     });
@@ -92,7 +94,7 @@ export class LiveRide {
 
   view(): LiveView {
     const table: LiveView['table'] = { walk: { left: 0, right: 0, straight: 0 }, trot: { left: 0, right: 0, straight: 0 }, canter: { left: 0, right: 0, straight: 0 } };
-    const gaits = joinFrames(this.frames, this.n), { spans, changes } = findHands({ n: this.done, yaw: this.yaw.subarray(0, this.done), valid: this.valid.subarray(0, this.done) }, gaits);
+    const gaits = joinFrames(this.frames, this.n, this.place), { spans, changes } = findHands({ n: this.done, yaw: this.yaw.subarray(0, this.done), valid: this.valid.subarray(0, this.done) }, gaits);
     for (const g of gaits) if (g.value !== 'stand') spans.forEach((h, i) => { table[g.value as 'walk'][h.value] += Math.max(0, Math.min(g.to, i === spans.length - 1 ? this.n / FS : h.to) - Math.max(g.from, h.from)); });
     // Angezeigt wird, was zwei der letzten drei Fenster sagen.
     const recent = this.frames.slice(-3), now = recent.at(-1), gait = recent.length === 1 ? recent[0].gait : recent.length ? recent.map((f) => f.gait).find((g, i, l) => g !== null && l.indexOf(g) !== i) ?? null : null;

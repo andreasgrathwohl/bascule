@@ -41,6 +41,6 @@ export function Timeline({ a, at, setAt, pulse }: { a: Analysis; at: number; set
       {a.jumps.length > 0 && <span><i style={{ background: 'var(--mark)', borderRadius: 9 }} />Sprung</span>}
     </div>
     <p className="small muted">Höhere Balken: stärkere Bewegung.{a.leads.length ? ' L und R: Links- und Rechtsgalopp.' : ''}</p>
-    {a.missing >= 1 && <p className="small muted" style={{ marginTop: 10 }}>{Math.round(a.missing)} Sekunden ohne Daten.</p>}
+    {a.missing >= 5 && <p className="small muted" style={{ marginTop: 10 }}>{Math.round(a.missing)} Sekunden ohne Daten.</p>}
   </section>;
 }

@@ -109,7 +109,7 @@ async function analysePending() {
 function refreshHeadline(id: string, a: Analysis) {
   const ride = state.rides.find((r) => r.id === id);
   if (!ride?.metrics) return;
-  const m = ride.metrics, before = comparable(ride, state.rides), general = () => headline(a, m, before);
+  const m = ride.metrics, before = comparable(ride, state.rides), general = () => headline(a, m, before, ride.source === 'rider');
   const work = intervalsOf(ride, a, state.trainings);
   patchRide(id, { headline: work ? intervalHeadline(work) : ride.sport === 2 && ride.source !== 'rider' ? jumpHeadline(a, m, before) : ride.sport === 3 ? crossHeadline(a, m, before, general) : general() });
 }

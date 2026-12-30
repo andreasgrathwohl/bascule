@@ -46,7 +46,7 @@ export function Report({ a, ride, all, part, trainings }: { a: Analysis; ride: R
   else if (steps) groups.push([steps]);
   if (ride.sport === 2 && ride.source !== 'rider') groups.push([p('spruenge', 'Sprünge', <Jumps a={a} at={at} setAt={setAt} />), ...(a.jumps.length ? [p('werte', 'Werte', <JumpValues a={a} ride={ride} before={before} />)] : [])]);
   if (!course) groups.push([p('verlauf', 'Verlauf', <>{ride.sport === 3 && <p className="pad small muted" style={{ marginBottom: 14 }}>Ohne GPS-Empfang gibt es keine Strecke, kein Tempo und keine Höhenmeter. Alles andere siehst du hier.</p>}{timeline}</>), p('hand', 'Hand', <Hands a={a} />)]);
-  if (present.length) groups.push([p('takt', 'Takt', <Beat a={a} gait={gait} jump={showAt} />), p('bewegung', 'Bewegung', <Values ride={ride} gait={gait} before={before} />)]);
+  if (present.length) groups.push([p('takt', 'Takt', <Beat a={a} gait={gait} jump={showAt} rider={ride.source === 'rider'} />), p('bewegung', 'Bewegung', <Values ride={ride} gait={gait} before={before} />)]);
 
   const flat = groups.flat(), group = groups.find((g) => g.some((x) => x.id === part)) ?? groups[0], one = flat.find((x) => x.id === part) ?? flat[0];
   const shown = two ? group : [one], motion = shown.some((x) => x.id === 'takt' || x.id === 'bewegung');

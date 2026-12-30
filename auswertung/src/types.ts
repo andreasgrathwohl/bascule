@@ -20,6 +20,8 @@ export interface RawRide {
   track?: TrackPoint[];
   /** Vom Handy statt vom Sensor. rider: am Körper des Reiters, misst also ihn und nicht den Rumpf des Pferds */
   phone?: Place;
+  /** Nur Handy: von bis in Sekunden, als der Bildschirm gesperrt oder eine andere App offen war */
+  away?: [number, number][];
   /** Früher gelernte Seite des Pferds, siehe Analysis.leadReference */
   leadReference?: LeadReference;
 }
@@ -108,6 +110,8 @@ export interface Analysis {
   duration: number;
   /** Sekunden ohne brauchbare Daten */
   missing: number;
+  /** Nur Handy: Sekunden bei gesperrtem Bildschirm oder in einer anderen App, davon ohne Messung */
+  away?: { seconds: number; missing: number };
   gaits: Span<Gait>[];
   hands: Span<Hand>[];
   handChanges: number;

@@ -6,7 +6,7 @@ import type { Sport } from '../sensor/protocol.ts';
 import { LOOSE, said, SPORT } from './HorsesPage.tsx';
 import { groundText } from '../analysis/ground.ts';
 import { GroundSheet } from './GroundSheet.tsx';
-import { Back, day, Segments, Sheet, time } from './parts.tsx';
+import { Back, clock, day, Segments, Sheet, time } from './parts.tsx';
 import { partners } from './ComparePage.tsx';
 import { Report } from './Report.tsx';
 import { ShareSheet } from './ShareSheet.tsx';
@@ -28,7 +28,7 @@ export function RidePage({ s, id, part }: { s: State; id: string; part: string }
         <button type="button" className="link" onClick={() => setMenu(true)}>Ändern</button></div>
       <h1 className="pad">{said(ride, s.busy)}</h1>
       {ready && <div className="pad acts"><button type="button" className="link" onClick={() => setGround(true)}>{groundText(ride.ground) ? `Boden: ${groundText(ride.ground)}` : 'Boden eintragen'}</button>{partners(ride, s.rides).length > 0 && <a className="link" href={`#/vergleich/${ride.id}`}>Vergleichen</a>}{a && <button type="button" className="link" onClick={() => setShare(true)}>Teilen</button>}{ride.example && <span className="tag below">Beispiel</span>}</div>}
-      {ride.source && <p className="pad small muted">{ride.source === 'rider' ? 'Mit dem iPhone am Reiter aufgenommen, deshalb ohne Sprünge und vertikale Bewegung.' : 'Mit dem iPhone am Sattel aufgenommen, gröber als mit dem Sensor.'}</p>}
+      {ride.source && <p className="pad small muted">{a && whole(a)}{ride.source === 'rider' ? 'Mit dem iPhone am Reiter aufgenommen, deshalb ohne Sprünge und vertikale Bewegung.' : 'Mit dem iPhone am Sattel aufgenommen, gröber als mit dem Sensor.'}</p>}
     </header>
     {!horse && <div className="notice" style={{ margin: '0 20px 20px' }}><p>Noch keinem Pferd zugeordnet, deshalb ohne Vergleich.</p><button type="button" className="link" onClick={() => setMenu(true)}>Pferd wählen</button></div>}
     {(ride.state === 'failed' || missing) && <div className="pad stack narrow"><p>{lost ? 'Ohne Aufzeichnung lässt sich nichts auswerten. Liegt der Ritt noch auf dem Sensor, lösche ihn hier nicht, sondern hol ihn dort noch einmal.' : 'Die Aufzeichnung liegt noch auf diesem Gerät, es ist nichts verloren.'}</p><button type="button" className="button" onClick={() => { setMissing(false); void retry(id); }}>Noch einmal auswerten</button></div>}
@@ -37,6 +37,12 @@ export function RidePage({ s, id, part }: { s: State; id: string; part: string }
     {share && a && <ShareSheet ride={ride} a={a} s={s} onClose={() => setShare(false)} />}
     {menu && <EditSheet ride={ride} s={s} onClose={() => setMenu(false)} />}
   </main>;
+}
+
+/** Beweis statt Versprechen: ob die Aufnahme durchlief, auch gesperrt. */
+export function whole(a: Analysis): string {
+  const locked = a.away && a.away.seconds >= 5 ? `, davon ${clock(a.away.seconds)} mit gesperrtem Bildschirm oder in einer anderen App` : '';
+  return `${clock(a.duration)} min${locked}. ${a.missing < 5 ? 'Ohne Lücke aufgenommen.' : `Davon fehlen ${clock(a.missing)} min: So lange kam vom iPhone keine Messung.`} `;
 }
 
 function EditSheet({ ride, s, onClose }: { ride: Ride; s: State; onClose: () => void }) {

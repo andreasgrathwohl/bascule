@@ -33,7 +33,7 @@ Arten überspringt der Leser.
 | 4 Uhr | Probennummer, Sensortakt, Gerätezeit zum selben Moment | 1 Hz |
 | 5 GPS | Ort, Höhe, Geschwindigkeit, Genauigkeiten, GPS-Zeit, Sekundenpuls | 10 Hz |
 | 6 Strom | Akkuspannung, Temperatur | alle 30 s |
-| 7 Ereignis | fehlende Proben, verworfene Seiten, Ende mit Grund, Markierung, Neustart des Bewegungssensors | bei Bedarf |
+| 7 Ereignis | fehlende Proben, verworfene Seiten, Ende mit Grund, Markierung, Neustart des Bewegungssensors, beim iPhone auch App im Hintergrund (7) und wieder offen (8) | bei Bedarf |
 | 8 Handyzeit | Gerätezeit und Uhrzeit | am Beginn des Ritts und bei Verbindung |
 
 **Lücken:** Proben sind durchnummeriert. Fehlt etwas, errechnet die Firmware aus

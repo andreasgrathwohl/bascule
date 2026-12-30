@@ -119,12 +119,15 @@ export function handSentence(a: Analysis): string | null {
 }
 
 /** Der Satz über dem Ritt: erst was abweicht, dann Takt oder Hände. */
-export function headline(a: Analysis, metrics: Metrics, before: Ride[]): string {
+export function headline(a: Analysis, metrics: Metrics, before: Ride[], rider = false): string {
   if (!GAITS.some((g) => a.rhythm[g])) return 'Zu wenig Bewegung für eine Auswertung.';
   // Die Schwebe ist nur eine Näherung und steht deshalb hinter gemessenen Werten.
   const all = findings(metrics, before), f = all.find((x) => x.metric.key !== 'light') ?? all[0], hand = handSentence(a), uneven = hand && !hand.startsWith('Beide') ? hand : null;
   if (f) return `${GAIT_NAME[f.gait]} ${f.direction === 'higher' ? f.metric.above : f.metric.below} als üblich. ${uneven ?? ''}`.trim();
-  const worst = GAITS.filter((g) => a.rhythm[g]).sort((x, y) => a.rhythm[x]!.steady - a.rhythm[y]!.steady)[0], s = a.rhythm[worst]!.steady;
+  // Im Schritt bewegt sich der Reiter mehr als ihn das Pferd: kein Urteil über den Takt.
+  const worst = GAITS.filter((g) => a.rhythm[g] && !(rider && g === 'walk')).sort((x, y) => a.rhythm[x]!.steady - a.rhythm[y]!.steady)[0];
+  if (!worst) return hand ?? 'Im Schritt geritten.';
+  const s = a.rhythm[worst]!.steady;
   const beat = s >= 0.95 ? 'Gleichmäßig im Takt.' : `Im ${GAIT_NAME[worst]} ${Math.round((1 - s) * 100)} % aus dem Takt.`;
   return `${beat} ${hand ?? ''}`.trim();
 }

@@ -18,6 +18,8 @@ export const COURSE_LIMITS = {
   slopeM: 25, slope: 0.03,
   /** Kleinere Wellen zählen nicht als Höhenmeter: So sehr schwankt die GPS-Höhe */
   climbM: 3,
+  /** Handy: auf ebenem Reitplatz schwankte die Höhe über 33 min um gut 4 m nach beiden Seiten */
+  phoneClimbM: 12,
   /** Kürzere Unterbrechungen gehören zur selben Galoppstrecke, kürzere Strecken zählen nicht */
   joinS: 10, stretchM: 100,
   /** Verglichen wird früh gegen spät nur bei so ähnlichem Tempo */
@@ -89,14 +91,15 @@ export function measureCourse(raw: RawRide, duration: number, gaits: Span<Gait>[
   }
   const slopeAt = (k: number): Slope | null => { const g = grade[k]; return g === null || g === undefined ? null : g > L.slope ? 'up' : g < -L.slope ? 'down' : 'flat'; };
 
+  const turn = raw.phone ? L.phoneClimbM : L.climbM;
   const climbed = (from: number, to: number) => {
     // Von Wendepunkt zu Wendepunkt: Erst ein Rückweg über climbM schließt einen Anstieg ab.
     let up = 0, down = 0, low = Infinity, high = -Infinity, dir = 0;
     for (let k = from; k < to; k++) {
       const h = z[k];
       if (h === null) continue;
-      if (dir <= 0) { if (h < low) low = h; else if (h > low + L.climbM) { if (dir) down += high - low; dir = 1; high = h; continue; } }
-      if (dir >= 0) { if (h > high) high = h; else if (h < high - L.climbM) { if (dir) up += high - low; dir = -1; low = h; } }
+      if (dir <= 0) { if (h < low) low = h; else if (h > low + turn) { if (dir) down += high - low; dir = 1; high = h; continue; } }
+      if (dir >= 0) { if (h > high) high = h; else if (h < high - turn) { if (dir) up += high - low; dir = -1; low = h; } }
     }
     if (dir > 0) up += high - low; else if (dir < 0) down += high - low;
     return { up, down };

@@ -1,5 +1,7 @@
 # Baut die iPhone-App und lädt sie zu TestFlight hoch. Start nur von Hand, nur von main.
 # Einrichtung: docs/TESTFLIGHT.md
+# Intel-Mac mit Xcode 26: Die mit Apple-Chip brechen bei GitHub oft nach 15 Minuten Warten ab. Verlangt Apple
+# das SDK von iOS 27 (laut Berichten ab April 2027), beide Aufträge zurück auf „xcode-27“ stellen.
 # Zwei Aufträge, damit fremder Code aus npm nie auf dem Rechner mit dem Apple-Schlüssel läuft.
 name: TestFlight
 on:
@@ -11,7 +13,7 @@ concurrency:
 jobs:
   bauen:
     if: github.ref == 'refs/heads/main'
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,7 +44,7 @@ jobs:
 
   hochladen:
     needs: bauen
-    runs-on: xcode-27
+    runs-on: macos-26-intel
     timeout-minutes: 30
     environment: testflight
     steps:

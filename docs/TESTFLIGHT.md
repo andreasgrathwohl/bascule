@@ -1,6 +1,6 @@
 # iPhone-App über GitHub und TestFlight
 
-GitHub baut die App auf einem Mac mit Xcode 27, signiert sie und lädt sie zu TestFlight hoch.
+GitHub baut die App auf einem Intel-Mac mit Xcode 26, signiert sie und lädt sie zu TestFlight hoch.
 Ein eigener Mac ist dafür nicht nötig. Ablauf: `.github/workflows/testflight.yml`.
 
 ## Einmal einrichten

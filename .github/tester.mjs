@@ -39,7 +39,15 @@ if (process.env.FREISCHALTEN === 'true' && !user.attributes.allAppsVisible) {
   if (!after.includes(app.id) || !before.every((id) => after.includes(id))) throw new Error('Die Freischaltung stimmt nicht, bitte in App Store Connect nachsehen.');
   console.log(`Bascule sichtbar, vorher schon: ${before.includes(app.id)}`);
 }
-if (known.length) await api(`betaGroups/${group.id}/relationships/betaTesters`, { data: [{ type: 'betaTesters', id: known[0].id }] });
-else await api('betaTesters', { data: { type: 'betaTesters', attributes: { email: user.attributes.username, firstName: user.attributes.firstName, lastName: user.attributes.lastName }, relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } } } });
+// Apple führt dieselbe Person teils mehrfach, und eine frische Freischaltung wirkt nicht sofort.
+const ways = [...known.map((t) => () => api(`betaGroups/${group.id}/relationships/betaTesters`, { data: [{ type: 'betaTesters', id: t.id }] })),
+  () => api('betaTesters', { data: { type: 'betaTesters', attributes: { email: user.attributes.username, firstName: user.attributes.firstName, lastName: user.attributes.lastName }, relationships: { betaGroups: { data: [{ type: 'betaGroups', id: group.id }] } } } })];
+console.log(`Einträge: ${known.length}, Arten: ${known.map((t) => t.attributes.inviteType).join(', ')}`);
+let done = false, why = '';
+for (let n = 0; n < 6 && !done; n++) {
+  if (n) await new Promise((ok) => setTimeout(ok, 10_000));
+  for (const [k, way] of ways.entries()) try { await way(); done = true; console.log(`Weg ${k + 1} ging, Versuch ${n + 1}`); break; } catch (e) { why = e.message; if (!n) console.log(`Weg ${k + 1}: ${why}`); }
+}
+if (!done) throw new Error(why);
 if (!(await inGroup())) throw new Error('Apple hat zugestimmt, der Eintrag fehlt aber noch.');
 console.log(`Aufgenommen. Bekommt alle Builds von selbst: ${group.attributes.hasAccessToAllBuilds}`);

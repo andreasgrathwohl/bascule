@@ -1,6 +1,6 @@
 // Nimmt jemanden, der schon im Apple-Entwicklerkonto steht, in die interne Testgruppe von Bascule auf.
 // Lädt niemanden neu ins Konto ein. Repo und Protokolle sind öffentlich: Wer gemeint ist, kommt nur als
-// gesalzener Prüfwert herein, erzeugt mit `node .github/tester.mjs prüfwert <Adresse oder Teil vor dem @>`.
+// gesalzener Prüfwert herein, erzeugt mit `node .github/tester.mjs prüfwert "<Adresse, Teil vor dem @ oder Vor- und Nachname>"`.
 import { createPrivateKey, randomBytes, scryptSync, sign } from 'node:crypto';
 const code = (text, salt) => scryptSync(text.trim().toLowerCase(), salt, 24, { N: 1 << 15, maxmem: 1 << 26 }).toString('hex');
 if (process.argv[2] === 'prüfwert') { const salt = randomBytes(12).toString('hex'); console.log(`${salt}.${code(process.argv[3], salt)}`); process.exit(0); }
@@ -21,7 +21,7 @@ const fits = (mail) => !!mail && (code(mail, salt) === hash || code(mail.split('
 
 const app = (await api('apps?filter[bundleId]=app.bascule.pferd')).data.find((a) => a.attributes.bundleId === 'app.bascule.pferd');
 if (!app) throw new Error('App nicht gefunden.');
-const users = (await all('users?limit=200')).filter((u) => fits(u.attributes.username)), testers = (await all('betaTesters?limit=200')).filter((t) => fits(t.attributes.email));
+const users = (await all('users?limit=200')).filter((u) => fits(u.attributes.username) || code(`${u.attributes.firstName} ${u.attributes.lastName}`, salt) === hash), testers = (await all('betaTesters?limit=200')).filter((t) => fits(t.attributes.email));
 const groups = (await all(`apps/${app.id}/betaGroups?limit=50`)).filter((g) => g.attributes.isInternalGroup);
 console.log(`Passende Konten: ${users.length}, passende Testereinträge: ${testers.length}, interne Gruppen: ${groups.length}`);
 if (users.length !== 1) throw new Error(users.length ? 'Mehrere passen. Bitte die ganze Adresse angeben.' : 'Kein Konto im Entwicklerteam passt. Es wurde nichts geändert.');

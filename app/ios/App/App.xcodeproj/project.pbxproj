@@ -25,6 +25,7 @@
 		BA5C01E0000000000000A002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = BA5C01E0000000000000A001 /* PrivacyInfo.xcprivacy */; };
 		F80CFB8FCD77354BB42283F6 /* WatchPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */; };
 		A1C0DE000000000000000003 /* PhonePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000004 /* PhonePlugin.swift */; };
+		A1C0DE000000000000000005 /* Sender.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000006 /* Sender.swift */; };
 		A1C0DE000000000000000001 /* RideWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0DE000000000000000002 /* RideWriter.swift */; };
 /* End PBXBuildFile section */
 
@@ -72,6 +73,7 @@
 		BA5C01E0000000000000A001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchPlugin.swift; sourceTree = "<group>"; };
 		A1C0DE000000000000000004 /* PhonePlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhonePlugin.swift; sourceTree = "<group>"; };
+		A1C0DE000000000000000006 /* Sender.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Sender.swift; sourceTree = "<group>"; };
 		A1C0DE000000000000000002 /* RideWriter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RideWriter.swift; sourceTree = "<group>"; };
 		F071C36F3A4E3A17E9DDDBEA /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -142,6 +144,7 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 				C4AF2E1832B0F33097BEB41E /* WatchPlugin.swift */,
 				A1C0DE000000000000000004 /* PhonePlugin.swift */,
+				A1C0DE000000000000000006 /* Sender.swift */,
 				A1C0DE000000000000000002 /* RideWriter.swift */,
 			);
 			path = App;
@@ -272,6 +275,7 @@
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 				F80CFB8FCD77354BB42283F6 /* WatchPlugin.swift in Sources */,
 				A1C0DE000000000000000003 /* PhonePlugin.swift in Sources */,
+				A1C0DE000000000000000005 /* Sender.swift in Sources */,
 				A1C0DE000000000000000001 /* RideWriter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

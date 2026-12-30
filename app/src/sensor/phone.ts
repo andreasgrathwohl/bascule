@@ -8,11 +8,15 @@ import type { Sport } from './protocol.ts';
 export const PHONE_RATE = 240;
 export interface Access { motion: boolean; /** Standort erlaubt */ place: boolean; /** genauer Standort */ precise: boolean }
 export interface PhoneLive { first: number; step: number; values: number[][]; seconds: number; speed: number | null }
+/** Eigener Server (docs/SERVER.md). address leer = aus; pending: Ritte, die noch nicht ganz dort sind */
+export interface ServerState { address: string; pending: number; state: '' | 'ok' | 'error'; reason: string }
 interface PhonePlugin {
   prepare(): Promise<Access>;
   start(o: { name: string; session: number; sport: number; role: number }): Promise<void>;
   stop(): Promise<{ pages: number; seconds: number; error: string }>;
   status(): Promise<Access & { recording: boolean; name: string; seconds: number }>;
+  /** Mit address: speichern und ausprobieren, wirft mit dem Grund */
+  server(o: { address?: string; key?: string }): Promise<ServerState>;
   addListener(name: 'live', f: (e: PhoneLive) => void): Promise<PluginListenerHandle>;
   addListener(name: 'ended', f: (e: { error: string }) => void): Promise<PluginListenerHandle>;
 }

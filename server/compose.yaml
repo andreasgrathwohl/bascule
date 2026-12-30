@@ -1,0 +1,26 @@
+# Empfänger für laufende Ritte (docs/SERVER.md). Kein Port am Host: erreichbar nur über den Tunnel des Servers,
+# dessen Container im selben Netz hängt.
+name: bascule
+services:
+  bascule:
+    build: .
+    image: bascule-server:lokal
+    pull_policy: build
+    container_name: bascule
+    restart: unless-stopped
+    init: true
+    volumes:
+      - ritte:/daten
+    networks: [tunnel]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  ritte:
+networks:
+  tunnel:
+    external: true
+    name: ${TUNNEL_NETZ:-dockhand_default}

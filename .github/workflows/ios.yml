@@ -4,7 +4,7 @@ name: iPhone-App
 on:
   push:
     branches: [main]
-    paths: ['app/**', 'auswertung/**', '.github/workflows/ios.yml']
+    paths: ['app/**', 'auswertung/**', 'server/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,9 @@ jobs:
       - run: swiftc App/BasculeWatch/Plan.swift uhr-pruefen.swift -parse-as-library -o "$RUNNER_TEMP/uhr" && "$RUNNER_TEMP/uhr"
         working-directory: app/ios
       - run: swiftc App/App/RideWriter.swift handy-pruefen.swift -parse-as-library -o "$RUNNER_TEMP/handy" && "$RUNNER_TEMP/handy" "$RUNNER_TEMP/handy.bsc" && node handy-pruefen.mjs "$RUNNER_TEMP/handy.bsc"
+        working-directory: app/ios
+      - run: node --test server/server.test.mjs
+      - run: swiftc App/App/Sender.swift sender-pruefen.swift -parse-as-library -o "$RUNNER_TEMP/sender" && node sender-pruefen.mjs "$RUNNER_TEMP/sender"
         working-directory: app/ios
       - run: npm ci
         working-directory: app

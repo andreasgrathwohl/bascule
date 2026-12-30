@@ -1,3 +1,4 @@
+import { phone as feed, type ServerState } from '../sensor/phone.ts';
 import { useEffect, useState } from 'react';
 import type { LiveView } from 'bascule-auswertung/live';
 import { command, connect, leaveLive, rejoin, startLive, stopPhone, type State } from '../data/store.ts';
@@ -14,7 +15,8 @@ const sum = (v: LiveView, side: 'left' | 'right') => MOVING.reduce((s, g) => s +
 /** Aus einigen Metern lesbar: Die Farbe ist die Gangart, groß steht nur, was sich gerade ändert. */
 export function LivePage({ s }: { s: State }) {
   const { live, sensor, phone } = s, on = sensor.phase === 'on', recording = !!phone || !!sensor.status?.recording, speed = phone ? phone.speed : sensor.status?.speed ?? null;
-  const [short, setShort] = useState(false);
+  const [short, setShort] = useState(false), [server, setServer] = useState<ServerState | null>(null), id = phone?.id;
+  useEffect(() => { if (!id) return; const look = () => void feed.server({}).then(setServer, () => {}); look(); const t = setInterval(look, 5000); return () => clearInterval(t); }, [id]);
   const [sport, setSport] = useState<Sport>(lastSport), [ending, setEnding] = useState(false), [working, setWorking] = useState(false);
   useEffect(() => { if (on) void startLive(); }, [on]);
   useEffect(() => () => leaveLive(), []);
@@ -51,6 +53,7 @@ export function LivePage({ s }: { s: State }) {
       </tbody></table>}
       {sensor.error && <p className="small" role="alert">{sensor.error}</p>}
       <p className="small muted">Mitgezählt seit {clock(v.seconds)} min{v.missing >= 5 ? `, davon ${clock(v.missing)} ${phone ? 'bei gesperrtem Bildschirm' : 'ohne Funk'}` : ''}. Genauer wird es nach dem Ritt.{phone && !phone.place && ' Ohne Standort fehlen Tempo und Strecke, und die Aufnahme pausiert bei gesperrtem Bildschirm. Erlauben kannst du ihn in den iPhone-Einstellungen unter Bascule.'}{phone?.place && !phone.precise && ' Ohne „Genauer Standort“ fehlen Tempo und Strecke.'}</p>
+      {phone && server?.address && <p className="small muted">{server.state === 'ok' ? 'Wird an deinen Server übertragen.' : server.state === 'error' ? `${server.reason} Die Aufnahme läuft weiter und wird nachgereicht.` : 'Verbindet mit deinem Server …'}</p>}
       {(on || phone) && (recording ? <button type="button" className="button danger" disabled={working} onClick={() => setEnding(true)}>Aufnahme beenden</button>
         : <button type="button" className="button" disabled={working} onClick={() => void run(async () => { await command('start', sport); await startLive(true); })}>Aufnahme starten</button>)}
     </section>

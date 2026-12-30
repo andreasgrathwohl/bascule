@@ -35,23 +35,30 @@ async function walk(name, viewport) {
       start: async (o) => { localStorage.setItem('rekorder', JSON.stringify(o)); await write(o.name, await window.pagesFor(o.session, o.role)); },
       stop: async () => { localStorage.removeItem('rekorder'); return { pages: 1, seconds: 160, error: '' }; },
       status: async () => ({ motion: true, place: true, precise: true, recording: !!state(), name: state()?.name ?? '', seconds: 5 }),
+      server: async (o) => {
+        if (o.address !== undefined) { if (o.key === 'falsch') throw new Error('Der Schlüssel stimmt nicht.'); localStorage.setItem('server', o.address); }
+        const address = localStorage.getItem('server') ?? ''; return { address, pending: 0, state: address ? 'ok' : '', reason: '' };
+      },
       addListener: async (k, f) => { on[k] = f; return { remove: async () => {} }; },
     };
   });
   const shot = async (n) => { if (out) await page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage: !list }); };
   const sound = async (where) => {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: ${where} ist breiter als der Bildschirm`);
-    assert.deepEqual(await page.$$eval('button, a, select, input', (l) => l.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent || e.tagName)), [], `${name}: ${where}, zu kleine Tippflächen`);
+    assert.deepEqual(await page.$$eval('button, a, select, input:not([type=checkbox]), label.check', (l) => l.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 43.5).map((e) => e.textContent || e.tagName)), [], `${name}: ${where}, zu kleine Tippflächen`);
     assert.deepEqual(await page.evaluate(paleText), [], `${name}: ${where}, zu blass`);
   };
   await page.goto(url);
   await page.getByRole('button', { name: 'Pferd anlegen' }).click(); await page.getByLabel('Name').fill('Luna'); await page.getByRole('button', { name: 'Anlegen', exact: true }).click();
   await page.getByRole('link', { name: 'Sensor', exact: true }).click(); await shot('20-sensor'); await sound('Sensor');
   if (!list) await page.getByRole('link', { name: 'Pferde', exact: true }).click();
+  // Eigener Server: falscher Schlüssel wird erklärt, der richtige gespeichert
+  await page.goto(`${url}#/einstellungen`); await page.getByRole('button', { name: 'Server eintragen' }).click(); await page.getByLabel('Adresse').fill('bascule.example.de/'); await page.getByLabel('Schlüssel zum Senden').fill('falsch'); await page.getByRole('button', { name: 'Prüfen und speichern' }).click(); await page.getByText('Der Schlüssel stimmt nicht.').waitFor(); await shot('25-server'); await sound('Server');
+  await page.getByLabel('Schlüssel zum Senden').fill('richtig'); await page.getByRole('button', { name: 'Prüfen und speichern' }).click(); await page.getByText('an bascule.example.de, samt Ort').waitFor(); assert.equal(await page.evaluate(() => localStorage.getItem('server')), 'https://bascule.example.de'); await shot('26-server'); await sound('Einstellungen'); await page.goto(`${url}#/`);
   // Aufnehmen, am Reiter
   await page.getByRole('button', { name: 'Mit dem iPhone aufnehmen' }).click(); await page.locator('dialog select').selectOption({ label: 'Luna' }); await shot('21-iphone'); await sound('Blatt iPhone');
   await page.getByRole('button', { name: 'Aufnahme starten' }).click();
-  await page.locator('h1', { hasText: 'Trab' }).waitFor(); await page.getByText(/221 m\/min/).waitFor(); await page.getByText('linke Hand').waitFor(); await shot('22-live'); await sound('Live');
+  await page.locator('h1', { hasText: 'Trab' }).waitFor(); await page.getByText(/221 m\/min/).waitFor(); await page.getByText('linke Hand').waitFor(); await page.getByText('Wird an deinen Server übertragen.').waitFor(); await shot('22-live'); await sound('Live');
   // App beendet und neu geöffnet: Die Aufnahme läuft weiter.
   await page.goto('about:blank'); await page.goto(`${url}#/sensor`); await page.getByRole('link', { name: 'Zur Aufnahme' }).click(); await page.getByText(/iPhone \d:\d\d/).waitFor();
   await page.getByRole('button', { name: 'Aufnahme beenden' }).click(); await page.getByRole('button', { name: 'Beenden', exact: true }).click();

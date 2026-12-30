@@ -12,7 +12,8 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
         CAPPluginMethod(name: "prepare", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "server", returnType: CAPPluginReturnPromise)
     ]
     private let motion = CMMotionManager()
     private var places: CLLocationManager?
@@ -22,7 +23,11 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
     private var writer: RideWriter?, file: FileHandle?, name = "", failure: String?
     private var waiting: [[Double]] = [], first = 0, speed: Double?, speedAt = 0.0
 
+    private let sender = Sender(folder: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0])
+
     override func load() {
+        sender.resume()
+        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { [weak self] _ in self?.sender.resume() }
         DispatchQueue.main.async {
             let p = CLLocationManager()
             p.delegate = self
@@ -63,9 +68,10 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
                 let url = try FileManager.default.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent(name)
                 guard !FileManager.default.fileExists(atPath: url.path), FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) else { call.reject("Die Aufnahme lässt sich nicht anlegen. Ist der Speicher voll?"); return }
                 let file = try FileHandle(forWritingTo: url)
-                let w = RideWriter(session: UInt32(truncatingIfNeeded: session), sport: sport, role: role, unixMs: Date().timeIntervalSince1970 * 1000) { try file.write(contentsOf: $0) }
+                let w = RideWriter(session: UInt32(truncatingIfNeeded: session), sport: sport, role: role, unixMs: Date().timeIntervalSince1970 * 1000) { [weak self] in try file.write(contentsOf: $0); self?.sender.more() }
                 w.live = { [weak self] in self?.show($0, $1) }
                 self.file = file; self.writer = w; self.name = name; self.failure = nil; self.waiting = []; self.speed = nil
+                self.sender.begin(name)
             } catch { call.reject("Die Aufnahme lässt sich nicht anlegen: \(error.localizedDescription)"); return }
             DispatchQueue.main.async { self.listen(); call.resolve() }
         }
@@ -115,6 +121,7 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
         writer = nil
         try? file?.close()
         file = nil
+        sender.end()
         DispatchQueue.main.async { self.motion.stopDeviceMotionUpdates(); self.places?.stopUpdatingLocation(); self.places?.allowsBackgroundLocationUpdates = false }
         return out
     }
@@ -131,6 +138,15 @@ class PhonePlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
             let running = self.writer != nil, name = self.name, seconds = self.writer?.seconds ?? 0
             DispatchQueue.main.async { call.resolve(self.access().merging(["recording": running, "name": running ? name : "", "seconds": seconds]) { $1 }) }
         }
+    }
+
+    /// Mit address und key: speichern und ausprobieren. Immer: Stand nennen; den Schlüssel gibt es nie zurück.
+    @objc func server(_ call: CAPPluginCall) {
+        guard let address = call.getString("address") else { sender.state { call.resolve($0) }; return }
+        guard address.isEmpty || address.hasPrefix("https://") else { call.reject("Die Adresse muss mit https:// beginnen."); return }
+        sender.configure(address: address, key: call.getString("key") ?? "")
+        if address.isEmpty { sender.state { call.resolve($0) }; return }
+        sender.test { reason in if reason.isEmpty { self.sender.state { call.resolve($0) } } else { call.reject(reason) } }
     }
 
     // Viermal je Sekunde ans Livebild. Im Hintergrund hört niemand zu.

@@ -23,7 +23,7 @@ Protokoll wie die Firmware und liefert 22 künstliche Ritte aus Dressur, Springe
 - `src/analysis`: Auswertung im Hintergrund, Vergleich mit dem Üblichen, Sätze.
 - Live rechnet mit `auswertung/src/live.ts`, denselben Rechenwegen wie der fertige Ritt.
 - `src/training`: Pläne (`plan.ts`), Ablauf und Ansagen (`coach.ts`, reine Rechnung), Stimme und
-  Vibration (`voice.ts`), laufendes Training (`session.ts`).
+  Vibration (`voice.ts`, Wahl der Stimme `voices.ts`), laufendes Training (`session.ts`).
 - `src/ui`: Seiten. `src/demo`: Beispielsensor.
 
 ## Apple Watch

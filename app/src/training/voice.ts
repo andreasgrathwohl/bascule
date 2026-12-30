@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { Cue } from './coach.ts';
+import { choose, german, type Voice } from './voices.ts';
 
 export type Talk = 'all' | 'changes' | 'off';
 const TALK = 'bascule.ansagen', BUZZ = 'bascule.vibration', native = () => Capacitor.isNativePlatform();
@@ -20,10 +21,18 @@ export function buzz(kind: Cue['kind']) {
   PATTERN[kind].forEach((ms, i) => { if (i % 2 === 0) setTimeout(() => void Haptics.vibrate({ duration: ms }).catch(() => {}), at); at += ms; });
 }
 
+const VOICE = 'bascule.stimme';
+export const voiceId = () => localStorage.getItem(VOICE), setVoice = (id: string) => localStorage.setItem(VOICE, id);
+/** Deutsche Stimmen des iPhones, sonst null: Android und Browser wählen selbst */
+export async function voices(): Promise<Voice[] | null> {
+  if (Capacitor.getPlatform() !== 'ios') return null;
+  return TextToSpeech.getSupportedVoices().then((v) => german(v.voices), () => null);
+}
+
 /** Meldet, ob gesprochen wurde: Ohne deutsche Stimme soll der Mensch das vor dem Ritt erfahren. */
 export async function speak(text: string): Promise<boolean> {
   try {
-    if (native()) { if (!(await TextToSpeech.isLanguageSupported({ lang: 'de-DE' }).catch(() => ({ supported: true }))).supported) return false; await TextToSpeech.stop().catch(() => {}); await TextToSpeech.speak({ text, lang: 'de-DE', rate: 1, category: 'playback' }); return true; }
+    if (native()) { if (!(await TextToSpeech.isLanguageSupported({ lang: 'de-DE' }).catch(() => ({ supported: true }))).supported) return false; const v = choose((await voices()) ?? [], voiceId()); await TextToSpeech.stop().catch(() => {}); await TextToSpeech.speak({ ...(v ? { voice: v.index } : {}), text, lang: 'de-DE', rate: 1, category: 'playback' }); return true; }
     if (!('speechSynthesis' in window)) return false;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);

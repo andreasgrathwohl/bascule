@@ -1,5 +1,5 @@
-# Empfänger für laufende Ritte (docs/SERVER.md). Kein Port am Host: erreichbar nur über den Tunnel des Servers,
-# dessen Container im selben Netz hängt.
+# Eigener Server (docs/SERVER.md). Der Port gilt nur auf dem Server selbst, nicht im Heimnetz:
+# Erreichbar ist er über einen Tunnel, der im Netz des Servers läuft (network_mode: host).
 name: bascule
 services:
   bascule:
@@ -13,7 +13,8 @@ services:
       - ritte:/daten
     environment:
       ADRESSE: ${ADRESSE:-}
-    networks: [tunnel]
+    ports:
+      - "127.0.0.1:${BASCULE_PORT:-8097}:8080"
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -22,7 +23,3 @@ services:
       options: { max-size: "10m", max-file: "3" }
 volumes:
   ritte:
-networks:
-  tunnel:
-    external: true
-    name: ${TUNNEL_NETZ:-dockhand_default}

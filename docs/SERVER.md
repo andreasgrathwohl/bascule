@@ -5,12 +5,12 @@ Die App funktioniert auch ohne ihn. Ohne Netz geht nichts verloren, es wird spä
 
 ## Starten
 
-**Dockhand:** Stack aus Git, Repo `bascule`, Branch `main`, Compose path `server/compose.yaml`, Context directory `.`
+**Dockhand:** Stack aus Git, Repo `bascule`, Branch `main`, Compose path `server/compose.yaml`, Context directory `.`, Build on deploy an
 **Oder auf dem Server:** im Repo `docker compose -f server/compose.yaml up -d --build`
 
-Umgebung des Stacks: `ADRESSE` = Adresse, unter der die App ihn erreicht (`https://…`), `TUNNEL_NETZ`, falls das Netz des Tunnels
-nicht `dockhand_default` heißt. Der Container `bascule` hat keinen Port nach außen. Bei Cloudflare unter Zero Trust, Networks, Tunnels
-einen Public Hostname mit Service `http://bascule:8080` anlegen. **Keine Access-Anmeldung davor**, sonst kommt die App nicht durch.
+Umgebung des Stacks: `ADRESSE` = Adresse, unter der die App ihn erreicht (`https://…`), `BASCULE_PORT`, falls 8097 belegt ist.
+Der Port gilt nur auf dem Server selbst, nicht im Heimnetz. Bei Cloudflare unter Zero Trust, Networks, Tunnels beim Tunnel, der im
+Netz des Servers läuft (`network_mode: host`), einen Public Hostname mit Service `http://localhost:8097` anlegen. **Keine Access-Anmeldung davor**, sonst kommt die App nicht durch.
 
 ## Das erste Konto
 
